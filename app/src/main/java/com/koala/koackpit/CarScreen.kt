@@ -145,7 +145,7 @@ fun CarScreenContent(
         if (!showMaintenance) {
             // Golf en 3D : tourner au doigt, pincer pour zoomer, toucher une pièce pour sa fiche.
             // Pas d'arrondi autour : le moteur web de l'autoradio n'affiche rien dans une zone découpée en arrondi.
-            Golf3D(doors, Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+            Golf3D(doors, Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), onHood = { showMaintenance = true })
         } else Row(
             Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),

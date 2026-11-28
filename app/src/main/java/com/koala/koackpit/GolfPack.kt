@@ -19,8 +19,14 @@ import java.util.zip.ZipInputStream
  * dans files/golf-vues-<PACK>. On ne change [PACK] que quand les images changent.
  */
 object GolfPack {
-    const val PACK = 1
+    const val PACK = 2
     private const val URL_ZIP = "https://github.com/thomasdar-lgtm/koackpit/releases/download/vues-$PACK/golf-vues.zip"
+    /**
+     * Pack 2 (animation d'ouverture, capot touchable) : les images fixes sont les mêmes que le pack 1. S'il est déjà
+     * là, on ne télécharge que ce qui change (≈ 15 Mo au lieu de ≈ 55), puis on y reprend ses images fixes.
+     */
+    private const val URL_MAJ = "https://github.com/thomasdar-lgtm/koackpit/releases/download/vues-$PACK/golf-vues-maj.zip"
+    private fun old(c: Context) = File(c.filesDir, "golf-vues-${PACK - 1}")
 
     /** -1 = rien en cours ; 0..100 = téléchargement ; 101 = décompression. */
     val progress = mutableIntStateOf(-1)
@@ -30,6 +36,8 @@ object GolfPack {
 
     fun dir(c: Context) = File(c.filesDir, "golf-vues-$PACK")
     fun ready(c: Context) = File(dir(c), "views.json").exists()
+    /** Dossier à afficher : le pack à jour, sinon l'ancien en attendant la mise à jour. */
+    fun usable(c: Context): File? = dir(c).takeIf { ready(c) } ?: old(c).takeIf { File(it, "views.json").exists() }
 
     /** Lance le téléchargement si le pack manque (sans effet s'il est là ou déjà en cours). */
     fun ensure(c: Context) {
@@ -45,12 +53,14 @@ object GolfPack {
     }
 
     private fun fetch(app: Context) {
-        val part = File(app.cacheDir, "golf-vues-$PACK.zip.part")
+        val delta = File(old(app), "views.json").exists()
+        val part = File(app.cacheDir, if (delta) "golf-vues-$PACK-maj.zip.part" else "golf-vues-$PACK.zip.part")
         var have = if (part.exists()) part.length() else 0L
         val t0 = SystemClock.elapsedRealtime()
-        WakeLog.add(app, "Vue voiture : pack d'images n°$PACK, téléchargement" + if (have > 0) " (reprise à ${have / 1_048_576} Mo)" else "")
+        WakeLog.add(app, "Vue voiture : pack d'images n°$PACK, téléchargement" + (if (delta) " (mise à jour du n°${PACK - 1})" else "") +
+            if (have > 0) " (reprise à ${have / 1_048_576} Mo)" else "")
         problem.value = null; progress.intValue = 0
-        var url = URL(URL_ZIP)
+        var url = URL(if (delta) URL_MAJ else URL_ZIP)
         var con: HttpURLConnection
         // GitHub renvoie vers son serveur de fichiers : on suit les renvois nous-mêmes (en gardant la reprise)
         var hops = 0
@@ -91,6 +101,8 @@ object GolfPack {
             }
         }
         if (!File(tmp, "views.json").exists()) { part.delete(); throw java.io.IOException("pack incomplet ($files fichiers)") }
+        // Mise à jour : les images fixes reprises de l'ancien pack (déplacées, pas copiées : instantané)
+        if (delta) old(app).listFiles()?.forEach { f -> val t = File(tmp, f.name); if (!t.exists()) { f.renameTo(t); files++ } }
         val d = dir(app); d.deleteRecursively()
         if (!tmp.renameTo(d)) throw java.io.IOException("renommage impossible")
         part.delete()

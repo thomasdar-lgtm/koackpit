@@ -69,13 +69,20 @@ import kotlin.math.roundToInt
  * Ouvrants : trame CAN « portes » ([Doors]) ; combinaison non dessinée → la plus proche qui contient tout.
  */
 @Composable
-fun Golf3D(mask: Int, modifier: Modifier = Modifier, startZoom: Float = 1f, startOff: Offset = Offset.Zero, startElev: Int = 0) {
+fun Golf3D(
+    mask: Int, modifier: Modifier = Modifier, startZoom: Float = 1f, startOff: Offset = Offset.Zero, startElev: Int = 0,
+    onHood: (() -> Unit)? = null,
+) {
     val ctx = LocalContext.current
     GolfViews.version.intValue   // relit quand le pack arrive
     val views = GolfViews.get(ctx)
     if (views == null) { PackWaiting(modifier); return }
-    val state = views.stateFor(mask)
+    val target = views.stateFor(mask)
     var elev by remember { mutableIntStateOf(startElev.coerceIn(0, views.elevs - 1)) }
+    // État affiché : suit les ouvrants, après l'animation d'ouverture / de fermeture quand il y en a une (pack 2)
+    var state by remember { mutableStateOf(target) }
+    var animImg by remember { mutableStateOf<ImageBitmap?>(null) }
+    var snapNext by remember { mutableStateOf(false) }
     var rot by remember { mutableFloatStateOf(0f) }        // degrés, 0 = 3/4 avant
     var zoom by remember { mutableFloatStateOf(startZoom) }
     var offX by remember { mutableFloatStateOf(startOff.x) }  // déplacement de l'image zoomée (deux doigts)
@@ -85,13 +92,39 @@ fun Golf3D(mask: Int, modifier: Modifier = Modifier, startZoom: Float = 1f, star
     val panel = remember { mutableStateOf<Pair<String, String>?>(null) }
     val key = "${state}_$elev"
     LaunchedEffect(key) { panel.value = null; views.warm(state, elev) }
+    // Ouvrant seul qui s'ouvre (fermée → ouvert) ou se ferme (ouvert → fermée), vue de côté : 3 positions
+    // intermédiaires (≈ 90 ms chacune) avant l'image finale. Autres changements : fondu comme avant.
+    LaunchedEffect(target) {
+        if (target == state) return@LaunchedEffect
+        val key0 = when {
+            elev != 0 -> null
+            state == "0" && views.animSteps(target) > 0 -> target
+            target == "0" && views.animSteps(state) > 0 -> state
+            else -> null
+        }
+        if (key0 != null) {
+            val n = views.animSteps(key0)
+            val steps = if (target == "0") (n downTo 1).toList() else (1..n).toList()
+            val r = rot
+            val frames = withContext(Dispatchers.IO) { steps.mapNotNull { views.animFrame(key0, it, r) } }
+            if (frames.size == steps.size) {
+                try {
+                    for (f in frames) { animImg = f; delay(90) }
+                    snapNext = true; state = target
+                    delay(150)      // l'image finale est en place sous la dernière position : on enlève celle-ci
+                } finally { animImg = null; snapNext = false; state = target }   // aussi si un autre ouvrant bouge entre-temps
+                return@LaunchedEffect
+            }
+        }
+        state = target
+    }
     // Doigt immobile 150 ms → image en pleine définition
     LaunchedEffect(lastMove) { if (moving) { delay(150); moving = false; views.endDrag() } }
 
     BoxWithConstraints(modifier) {
         val boxW = constraints.maxWidth.toFloat(); val boxH = constraints.maxHeight.toFloat()
         val density = LocalDensity.current
-        Crossfade(state to elev, animationSpec = tween(350), label = "ouvrants") { (st, el) ->
+        Crossfade(state to elev, animationSpec = if (snapNext) androidx.compose.animation.core.snap() else tween(350), label = "ouvrants") { (st, el) ->
             val idx = views.index(st, rot)
             // Pleine définition seulement à l'arrêt (décodée à part) ; en tournant, les vues légères déjà en mémoire.
             // 1re image tout de suite, le temps que les vues légères se préparent.
@@ -109,6 +142,12 @@ fun Golf3D(mask: Int, modifier: Modifier = Modifier, startZoom: Float = 1f, star
                     modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = offX; translationY = offY },
                 )
             }
+        }
+        animImg?.let { a ->
+            Image(
+                a, null, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = offX; translationY = offY },
+            )
         }
         Box(
             Modifier.fillMaxSize()
@@ -158,7 +197,9 @@ fun Golf3D(mask: Int, modifier: Modifier = Modifier, startZoom: Float = 1f, star
                         val s = minOf(boxW / views.w, boxH / views.h) * zoom
                         val ix = (o.x - boxW / 2 - offX) / s + views.w / 2f
                         val iy = (o.y - boxH / 2 - offY) / s + views.h / 2f
-                        panel.value = views.pick(state, elev, views.index(state, rot), ix / views.w, iy / views.h)
+                        val hit = views.pick(state, elev, views.index(state, rot), ix / views.w, iy / views.h)
+                        // Capot touché (pack 2) : ouvre l'entretien au lieu d'une fiche
+                        if (hit?.first == "Capot" && onHood != null) { panel.value = null; onHood() } else panel.value = hit
                     }
                 },
         )
@@ -205,7 +246,7 @@ private fun PackWaiting(modifier: Modifier) {
             },
             color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold,
         )
-        Text("Une seule fois, environ 40 Mo", color = Muted, fontSize = 12.sp)
+        Text("Une seule fois, environ 55 Mo", color = Muted, fontSize = 12.sp)
     }
 }
 
@@ -215,6 +256,17 @@ internal class GolfViews(private val dir: File, meta: JSONObject) {
     private val pw = meta.getInt("pw"); private val ph = meta.getInt("ph")
     private val angles = meta.getJSONObject("angles")
     private val infos = meta.getJSONArray("infos")
+    /** Animation d'ouverture (pack 2) : nombre de positions intermédiaires par ouvrant (« FL » → 3). */
+    private val anim = meta.optJSONObject("anim")
+    fun animSteps(state: String): Int = anim?.optInt(state, 0) ?: 0
+
+    /** Position intermédiaire [step] de l'ouvrant [key], vue de côté, à l'angle le plus proche (demi-définition). */
+    fun animFrame(key: String, step: Int, rot: Float): ImageBitmap? {
+        val st = "a$key$step"
+        val n = angles.optInt(st, 0).takeIf { it > 0 } ?: return null
+        val i = (((rot % 360f + 360f) % 360f) / 360f * n).roundToInt() % n
+        return decode(st, 0, i, 2)?.also { it.prepareToDraw() }?.asImageBitmap()
+    }
     val elevs = meta.optJSONArray("elevs")?.length() ?: 1
     /** États dessinés et leurs ouvrants. */
     private val masks = linkedMapOf("0" to 0, "FL" to 1, "FR" to 2, "RL" to 4, "RR" to 8, "TAIL" to 16, "HOOD" to 32,
@@ -337,12 +389,13 @@ internal class GolfViews(private val dir: File, meta: JSONObject) {
         fun get(c: Context): GolfViews? {
             inst?.let { return it }
             appCtx = c.applicationContext
-            if (!GolfPack.ready(c)) return null
-            return runCatching { GolfViews(GolfPack.dir(c), JSONObject(File(GolfPack.dir(c), "views.json").readText())) }
+            // Pack à jour, sinon l'ancien en attendant (sans animation ni capot touchable)
+            val d = GolfPack.usable(c) ?: return null
+            return runCatching { GolfViews(d, JSONObject(File(d, "views.json").readText())) }
                 .onFailure { WakeLog.add(c, "Vue voiture : pack illisible (${it.message})") }.getOrNull()?.also { inst = it }
         }
         fun reset() { inst = null; version.intValue++ }
         /** Au démarrage (en fond) : télécharge le pack s'il manque, sinon prépare la voiture fermée. */
-        fun prewarm(c: Context) { val v = get(c); if (v == null) GolfPack.ensure(c) else v.warm("0", 0) }
+        fun prewarm(c: Context) { val v = get(c); if (!GolfPack.ready(c)) GolfPack.ensure(c); v?.warm("0", 0) }
     }
 }
