@@ -1,0 +1,14 @@
+28/11 16:18:43  Vue voiture : pack d'images n°2, téléchargement
+28/11 16:18:43  Vue voiture : pack d'images, échec (IOException: réponse 404)
+28/11 16:19:03  Vue voiture : pack d'images n°2, téléchargement
+28/11 16:19:03  Vue voiture : pack d'images, échec (IOException: réponse 404)
+28/11 16:22:38  Vue voiture : pack d'images n°2, téléchargement
+28/11 16:22:38  Vue voiture : pack d'images, échec (IOException: réponse 404)
+28/11 16:22:48  Vue voiture : pack d'images n°2, téléchargement
+28/11 16:22:49  Vue voiture : pack d'images, échec (IOException: réponse 404)
+28/11 16:22:52  Vue voiture : pack d'images n°2, téléchargement
+28/11 16:22:52  Vue voiture : pack d'images, échec (IOException: réponse 404)
+28/11 16:23:07  Vue voiture : pack d'images n°2, téléchargement
+28/11 16:23:07  Vue voiture : pack d'images, échec (IOException: réponse 404)
+28/11 16:23:23  Vue voiture : pack d'images n°2, téléchargement
+28/11 16:23:23  Vue voiture : pack d'images, échec (IOException: réponse 404)
