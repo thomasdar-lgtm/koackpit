@@ -20,6 +20,14 @@ jobs:
       matrix:
         state: ["0", FL, FR, RL, RR, TAIL, HOOD, FL_TAIL, FL_FR, FL_RL, DOORS, ALL]
         elev: [0, 1]
+        # Animation d'ouverture (pack 2) : 3 positions intermédiaires par ouvrant, vue de côté, 36 angles
+        include:
+          - { state: "aFL1,aFL2,aFL3", elev: 0, n: 36 }
+          - { state: "aFR1,aFR2,aFR3", elev: 0, n: 36 }
+          - { state: "aRL1,aRL2,aRL3", elev: 0, n: 36 }
+          - { state: "aRR1,aRR2,aRR3", elev: 0, n: 36 }
+          - { state: "aTAIL1,aTAIL2,aTAIL3", elev: 0, n: 36 }
+          - { state: "aHOOD1,aHOOD2,aHOOD3", elev: 0, n: 36 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,10 +40,11 @@ jobs:
         run: |
           . web/golf3d/render.conf
           cd web/golf3d && ./build.sh && ./build-model.sh
-          python3 render-views.py dist ../../out "${{ matrix.state }}" "${{ matrix.elev }}" "$N"
+          NN="${{ matrix.n }}"; [ -z "$NN" ] && NN="$N"; [ "$TEST" = "1" ] && NN="$N"
+          python3 render-views.py dist ../../out "${{ matrix.state }}" "${{ matrix.elev }}" "$NN"
       - uses: actions/upload-artifact@v4
         with:
-          name: vues-${{ matrix.state }}-${{ matrix.elev }}
+          name: vues-${{ strategy.job-index }}
           path: out
           retention-days: 3
 
@@ -51,13 +60,15 @@ jobs:
         run: |
           . web/golf3d/render.conf
           pip install pillow
-          python3 web/golf3d/pack-views.py rendus "$PACK" golf-vues.zip | tee pack.txt
+          python3 web/golf3d/pack-views.py rendus "$PACK" golf-vues.zip golf-vues-maj.zip | tee pack.txt
           if [ "$TEST" = "1" ]; then
             mkdir -p /tmp/t && cp pack.txt /tmp/t/
             for f in rendus/*/v*_0.webp rendus/*/v*_1.webp rendus/*/v*_3.webp; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2])" "$f" "/tmp/t/$(basename "$f" .webp).png"; done
+            for f in rendus/*/p0_0_0.png rendus/*/pHOOD_0_0.png; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;im=Image.open(sys.argv[1]);im.point(lambda v: min(255, v*4)).save(sys.argv[2])" "$f" "/tmp/t/carte-$(basename "$f")"; done
+            cp "$(ls rendus/*/infos.json | head -1)" /tmp/t/infos.json
             cd /tmp/t && git init -q -b render-test && git config user.name build-bot && git config user.email build-bot@users.noreply.github.com
             git add -A && git commit -qm "test ${GITHUB_SHA}" && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" render-test
           else
             gh release delete "vues-$PACK" -y --cleanup-tag 2>/dev/null || true
-            gh release create "vues-$PACK" golf-vues.zip --title "Vues de la Golf, pack $PACK" --notes "Images de la Golf pour Koackpit (téléchargées par l'appli, à part)." --latest=false
+            gh release create "vues-$PACK" golf-vues.zip golf-vues-maj.zip --title "Vues de la Golf, pack $PACK" --notes "Images de la Golf pour Koackpit (téléchargées par l'appli, à part)." --latest=false
           fi

@@ -145,6 +145,8 @@ function onLoaded(gltf) {
     const n = car.getObjectByName('open_' + k);
     if (n) doors[k] = { node: n, base: n.quaternion.clone(), t: 0, target: 0, axis, sign, max: THREE.MathUtils.degToRad(deg) };
   });
+  // Capot touchable (pack 2) : dans Koackpit, un appui sur le capot ouvre l'entretien (titre « Capot » reconnu par l'appli)
+  if (doors.HOOD) doors.HOOD.node.userData.info = { title: 'Capot', text: "Entretien de la voiture." };
   applyInterior(car);
   buildTyres(car);
   car.updateMatrixWorld(true);

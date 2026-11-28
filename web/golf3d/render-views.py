@@ -27,13 +27,18 @@ with sync_playwright() as p:
     pg.evaluate("koackpitInitInfos()")
     t0 = time.time()
     for name in names:
-        pg.evaluate(f"koackpitPose({STATES[name]})")
+        # Animation d'ouverture (pack 2) : « a<ouvrant><étape> », ouvrant seul à l'étape/4 de sa course (1..3)
+        if name.startswith("a"):
+            pg.evaluate(f"koackpitPoseT(0, {STATES[name[1:-1]]}, {int(name[-1]) / 4})")
+        else:
+            pg.evaluate(f"koackpitPose({STATES[name]})")
         for e in elevs:
             el, dist = ELEVS[e]
             for i in range(N):
                 url = pg.evaluate(f"koackpitShot({i * 360 / N}, {W}, {H}, {dist}, {'null' if el is None else el})")
                 im = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGBA")
                 im.save(f"{out}/v{name}_{e}_{i}.webp", "WEBP", quality=Q, method=6)
+                if name.startswith("a"): continue   # pas de carte des pièces pendant l'animation
                 pm = base64.b64decode(pg.evaluate(f"koackpitPickMap({PW}, {PH})"))
                 Image.frombytes("L", (PW, PH), pm).save(f"{out}/p{name}_{e}_{i}.png", optimize=True)
             print(name, e, "ok", int(time.time() - t0), "s", flush=True)
