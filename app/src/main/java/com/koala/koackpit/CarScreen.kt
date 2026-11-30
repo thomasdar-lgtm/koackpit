@@ -224,13 +224,13 @@ private fun BatteryCard(v: Float?, engineOn: Boolean) {
 @Composable
 private fun NextDues(dues: List<Due>, odometer: Int, modifier: Modifier, onOpen: () -> Unit) {
     val order = mapOf(DueState.LATE to 0, DueState.SOON to 1, DueState.NEVER to 3, DueState.OK to 2)
-    val list = dues.sortedWith(compareBy({ order[it.state] }, { it.dueKm ?: Int.MAX_VALUE })).take(5)
+    val list = dues.sortedWith(compareBy({ order[it.state] }, { it.dueKm ?: Int.MAX_VALUE })).take(4)
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).cardBg(RoundedCornerShape(18.dp)).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Entretien", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("Tout voir ›", color = AccentText, fontSize = 13.sp, fontWeight = FontWeight.Black)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         for (d in list) {
             val (color, _) = when (d.state) {
                 DueState.LATE -> Red to ""
@@ -246,7 +246,7 @@ private fun NextDues(dues: List<Due>, odometer: Int, modifier: Modifier, onOpen:
                 d.dueDate != null -> monthFmt.format(d.dueDate)
                 else -> ""
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(color))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
