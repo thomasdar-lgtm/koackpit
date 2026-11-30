@@ -77,8 +77,13 @@ class MediaBridge : NotificationListenerService() {
     }
 
     @Volatile private var locStarted = false
+    @Volatile private var lastVisit = 0L
 
-    /** Aussi relancée à chaque visite de l'autoradio : la position peut avoir été autorisée après coup. */
+    /**
+     * GPS du téléphone : allumé seulement quand l'autoradio est là (il vient chercher l'état chaque seconde) et
+     * éteint 1 min après sa dernière visite. Avant la 1.11, il restait allumé en permanence dès le démarrage du
+     * service, même loin de la voiture (accès à la position en continu, batterie).
+     */
     @android.annotation.SuppressLint("MissingPermission")
     private fun startLocation() {
         if (locStarted) return
@@ -87,6 +92,23 @@ class MediaBridge : NotificationListenerService() {
         runCatching {
             getSystemService(android.location.LocationManager::class.java)
                 .requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000L, 0f, locListener, Looper.getMainLooper())
+        }
+        RadioWatch.add("GPS allumé (autoradio connecté)")
+        main.removeCallbacks(locIdle); main.postDelayed(locIdle, 30_000)
+    }
+
+    private fun stopLocation(why: String) {
+        if (!locStarted) return
+        runCatching { getSystemService(android.location.LocationManager::class.java).removeUpdates(locListener) }
+        locStarted = false; loc = null
+        RadioWatch.add("GPS éteint ($why)")
+    }
+
+    private val locIdle = object : Runnable {
+        override fun run() {
+            if (!locStarted) return
+            if (android.os.SystemClock.elapsedRealtime() - lastVisit > 60_000) stopLocation("autoradio absent depuis 1 min")
+            else main.postDelayed(this, 30_000)
         }
     }
 
@@ -164,7 +186,6 @@ class MediaBridge : NotificationListenerService() {
 
     override fun onListenerConnected() {
         running = true
-        startLocation()
         msm = getSystemService(MediaSessionManager::class.java)
         runCatching { msm?.addOnActiveSessionsChangedListener(sessions, ComponentName(this, MediaBridge::class.java), main) }
         pick()
@@ -186,8 +207,8 @@ class MediaBridge : NotificationListenerService() {
         main.removeCallbacks(updateCheck)
         runCatching { msm?.removeOnActiveSessionsChangedListener(sessions) }
         current?.unregisterCallback(cb); current = null
-        runCatching { getSystemService(android.location.LocationManager::class.java).removeUpdates(locListener) }
-        locStarted = false
+        main.removeCallbacks(locIdle)
+        stopLocation("service arrêté")
         runCatching { server?.close() }; server = null
         // Android peut déconnecter le service : on redemande à être relié
         runCatching { requestRebind(ComponentName(this, MediaBridge::class.java)) }
@@ -280,7 +301,7 @@ class MediaBridge : NotificationListenerService() {
                     out.write(body); out.flush()
                 }
                 when {
-                    path.startsWith("/state") -> { if (!locStarted) main.post { startLocation() }; reply("application/json", JSONObject().apply {
+                    path.startsWith("/state") -> { lastVisit = android.os.SystemClock.elapsedRealtime(); if (!locStarted) main.post { startLocation() }; reply("application/json", JSONObject().apply {
                         put("v", 1); put("title", title); put("artist", artist); put("album", album)
                         put("app", app); put("playing", playing); put("art", artId)
                         put("pos", positionNow()); put("dur", dur)
