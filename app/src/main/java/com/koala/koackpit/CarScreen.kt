@@ -68,8 +68,10 @@ fun CarScreen(onBack: () -> Unit, onCarInfo: () -> Unit) {
     // Compteur tenu à jour par le boîtier CAN (le chiffre saisi à la main ne bougeait plus)
     val canKm = CanBus.info.value?.odometer ?: 0
     LaunchedEffect(canKm) { if (canKm > 0 && canKm != data.odometer) update(data.copy(odometer = canKm)) }
+    val info = CanBus.info.value
     CarScreenContent(
         data, CanBus.doors.value, onBack, onCarInfo, live = canKm > 0,
+        battery = info?.battery?.takeIf { it in 5f..20f }, engineOn = (info?.rpm ?: 0) > 300,
         onAdd = { k -> adding = k; showAdd = true },
         onEntry = { removing = it },
         onOdometer = { editKm = true },
@@ -99,6 +101,7 @@ fun CarScreenContent(
     data: Carnet.Data, doors: Int, onBack: () -> Unit, onCarInfo: () -> Unit,
     onAdd: (Kind?) -> Unit, onEntry: (Entry) -> Unit, onOdometer: () -> Unit,
     maintenance: Boolean = false, live: Boolean = false,
+    battery: Float? = null, engineOn: Boolean = false,
 ) {
     // La Golf en plein écran ; l'entretien (avec le compteur) s'ouvre par son bouton en haut
     var showMaintenance by remember { mutableStateOf(maintenance) }
@@ -145,7 +148,14 @@ fun CarScreenContent(
         if (!showMaintenance) {
             // Golf en 3D : tourner au doigt, pincer pour zoomer, toucher une pièce pour sa fiche.
             // Pas d'arrondi autour : le moteur web de l'autoradio n'affiche rien dans une zone découpée en arrondi.
-            Golf3D(doors, Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), onHood = { showMaintenance = true })
+            // Voiture à gauche, tension de batterie et prochains entretiens à droite (0.20.24)
+            Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Golf3D(doors, Modifier.weight(1f).fillMaxHeight(), onHood = { showMaintenance = true })
+                Column(Modifier.width(290.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BatteryCard(battery, engineOn)
+                    NextDues(dues, data.odometer, Modifier.weight(1f)) { showMaintenance = true }
+                }
+            }
         } else Row(
             Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -173,6 +183,75 @@ fun CarScreenContent(
                     items(data.entries, key = { "e" + it.kind + it.date + it.km }) { e ->
                         EntryRow(e, data.kinds.firstOrNull { it.id == e.kind }?.name ?: e.kind) { onEntry(e) }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tension de la batterie (boîtier CAN, au centième de volt) et ce qu'elle veut dire : moteur tournant, l'alternateur
+ * doit la tenir entre 13,5 et 14,8 V ; moteur arrêté, une batterie chargée est autour de 12,5 V.
+ */
+@Composable
+private fun BatteryCard(v: Float?, engineOn: Boolean) {
+    val warn = if (KTheme.day.value) Color(0xFFA35F00) else Color(0xFFFFB020)
+    val (color, label) = when {
+        v == null -> Muted to "Pas de donnée du boîtier"
+        engineOn && v < 13.2f -> Red to "Ne charge pas"
+        engineOn && v > 15f -> Red to "Charge trop forte"
+        engineOn -> Green to "Charge normale"
+        v < 12.0f -> Red to "À recharger"
+        v < 12.4f -> warn to "Faible"
+        else -> Green to "Bonne"
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).cardBg(RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text("Batterie", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(v?.let { String.format(Locale.FRANCE, "%.1f", it) } ?: "–", color = Ink, fontSize = 34.sp, fontWeight = FontWeight.Black)
+            Text(" V", color = Muted, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 5.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(8.dp))
+            Text(label, color = color, fontSize = 14.sp, fontWeight = FontWeight.Black)
+            if (v != null) Text(if (engineOn) "  · moteur tournant" else "  · moteur arrêté", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Prochains entretiens (les plus urgents d'abord), un appui ouvre l'Entretien complet. */
+@Composable
+private fun NextDues(dues: List<Due>, odometer: Int, modifier: Modifier, onOpen: () -> Unit) {
+    val order = mapOf(DueState.LATE to 0, DueState.SOON to 1, DueState.NEVER to 3, DueState.OK to 2)
+    val list = dues.sortedWith(compareBy({ order[it.state] }, { it.dueKm ?: Int.MAX_VALUE })).take(5)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).cardBg(RoundedCornerShape(18.dp)).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Entretien", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Tout voir ›", color = AccentText, fontSize = 13.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.height(6.dp))
+        for (d in list) {
+            val (color, _) = when (d.state) {
+                DueState.LATE -> Red to ""
+                DueState.SOON -> (if (KTheme.day.value) Color(0xFFA35F00) else Color(0xFFFFB020)) to ""
+                DueState.OK -> Green to ""
+                DueState.NEVER -> Muted to ""
+            }
+            val left = d.dueKm?.let { it - odometer }
+            val sub = when {
+                d.last == null -> "jamais renseigné"
+                left != null && odometer > 0 && left < 0 -> "dépassé de ${km(-left)}"
+                left != null && odometer > 0 -> "dans ${km(left)}" + (d.dueDate?.let { " · " + monthFmt.format(it) } ?: "")
+                d.dueDate != null -> monthFmt.format(d.dueDate)
+                else -> ""
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(d.kind.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (sub.isNotEmpty()) Text(sub, color = if (d.state == DueState.LATE) color else Muted, fontSize = 12.sp, maxLines = 1)
                 }
             }
         }

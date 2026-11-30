@@ -143,7 +143,12 @@ open class Screenshots {
 
     @Test
     fun voiture() = captureRoboImage("build/screens/${p}voiture.png") { Scaled {
-        CarScreenContent(carnet, Doors.FL, {}, {}, {}, {}, {})
+        CarScreenContent(carnet, Doors.FL, {}, {}, {}, {}, {}, battery = 14.2f, engineOn = true)
+    } }
+
+    @Test
+    fun voiture_batterie_faible() = captureRoboImage("build/screens/${p}voiture-batterie-faible.png") { Scaled {
+        CarScreenContent(carnet, 0, {}, {}, {}, {}, {}, battery = 12.2f, engineOn = false)
     } }
 
     @Test
