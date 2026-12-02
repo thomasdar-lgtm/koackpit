@@ -288,6 +288,24 @@ class WakeService : Service() {
         }
     }
 
+    /**
+     * Juste après une mise à jour (installée il y a moins de 2 min) : Android a fermé Koackpit, et l'appli qui était
+     * derrière (Waze) se retrouvait seule en plein écran (constaté le 02/12). Si ni l'accueil ni la conduite ne sont
+     * revenus quelques secondes après, on rouvre l'accueil (ou la conduite si elle était en cours).
+     */
+    private fun afterUpdate() {
+        val updated = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        if (System.currentTimeMillis() - updated > 120_000) return
+        val app = applicationContext
+        val h = Handler(Looper.getMainLooper())
+        for (delay in longArrayOf(4000, 12_000)) h.postDelayed({
+            if (MainActivity.visible || MusicActivity.isOpen()) return@postDelayed
+            if (Prefs.driving(app)) return@postDelayed          // la relance de la conduite s'en charge
+            WakeLog.add(app, "Après mise à jour : Koackpit pas revenu au premier plan (+${delay / 1000} s) → accueil rouvert")
+            runCatching { app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+        }, delay)
+    }
+
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
@@ -301,6 +319,7 @@ class WakeService : Service() {
         WakeLog.add(this, "Service démarré (fond d'écran Koackpit : ${if (KeepAlive.active(this)) "oui" else "NON"}, " +
             "affichage par-dessus : ${if (Settings.canDrawOverlays(this)) "oui" else "non"})")
         registerReceiver(accReceiver, IntentFilter(ACTION_ACC))
+        afterUpdate()
         registerReceiver(btReceiver, IntentFilter().apply {
             addAction("android.car.action.BT_HFP_STATE_CHANGED")
             addAction("android.car.action.BT_CONNECT_STATE")
