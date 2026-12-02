@@ -59,12 +59,17 @@ object WakeLog {
     private const val FILE = "wake-log.txt"
     private val lock = Any()
     /** Écritures une par une : plusieurs à la fois mélangeaient et tronquaient le journal (constaté le 17/11). */
+    /**
+     * Journal gardé sur plusieurs jours : ajout en fin de fichier, et allègement seulement quand il dépasse 800 Ko
+     * (on garde les 5000 dernières lignes). Avant (0.20.25), il ne gardait que 400 lignes, réécrites à chaque ajout :
+     * un démarrage suffisait à effacer les jours précédents (constaté le 02/12, batterie à plat : nuit perdue).
+     */
     fun add(ctx: Context, msg: String) = synchronized(lock) {
         runCatching {
             val f = File(ctx.filesDir, FILE)
-            val lines = (if (f.exists()) f.readLines() else emptyList()).takeLast(400)
             val t = SimpleDateFormat("dd/MM HH:mm:ss", Locale.FRANCE).format(Date())
-            f.writeText((lines + "$t  $msg").joinToString("\n"))
+            f.appendText((if (f.exists() && f.length() > 0) "\n" else "") + "$t  $msg")
+            if (f.length() > 800_000) f.writeText(f.readLines().takeLast(5000).joinToString("\n"))
         }
     }
     /** Plus récent en premier. */

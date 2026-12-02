@@ -278,6 +278,10 @@ class WakeService : Service() {
             val v = i.getIntExtra("arg_int", -1)
             WakeLog.add(c, "Signal contact (ACC) = $v")
             if (v == 0) { BtSound.markNeeded(c, "contact coupé"); DayNight.onStop() }
+            // Pour suivre la batterie d'un jour à l'autre : tension et ouvrants au moment où l'on coupe le contact
+            if (v == 0) CanBus.info.value?.let { inf ->
+                WakeLog.add(c, "Coupure du contact : batterie ${"%.2f".format(inf.battery)} V, ouvrants : ${Doors.label(CanBus.doors.value).ifEmpty { "tout fermé" }}")
+            }
             if (v != 0) Handler(Looper.getMainLooper()).postDelayed({ WakeLog.addWindows(c, "réveil +1 s") }, 1000)
             if (v != 0) bringToFront(c)
             if (v != 0) FrameWatch.afterWake(c)
