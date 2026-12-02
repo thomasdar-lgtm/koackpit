@@ -150,7 +150,9 @@ fun CarScreenContent(
             // Pas d'arrondi autour : le moteur web de l'autoradio n'affiche rien dans une zone découpée en arrondi.
             // Voiture à gauche, tension de batterie et prochains entretiens à droite (0.20.24)
             Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Golf3D(doors, Modifier.weight(1f).fillMaxHeight(), onHood = { showMaintenance = true })
+                // Voiture agrandie d'office (×1,25) : elle n'occupait qu'une partie de sa zone (02/12). Même de profil,
+                // elle tient encore dans la largeur.
+                Golf3D(doors, Modifier.weight(1f).fillMaxHeight(), startZoom = 1.25f, onHood = { showMaintenance = true })
                 Column(Modifier.width(290.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     BatteryCard(battery, engineOn)
                     NextDues(dues, data.odometer, Modifier.weight(1f)) { showMaintenance = true }
