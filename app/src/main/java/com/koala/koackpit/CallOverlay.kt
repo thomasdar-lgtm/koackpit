@@ -30,6 +30,7 @@ object CallOverlay {
     private var lastHfp = -1
     /** Vocal ou assistant : passage direct de « connecté » à « en appel », sans sonnerie ni numérotation (journal du 17/11). */
     private var vocal = false
+    private var pausedForVocal = false
     private var duration: TextView? = null
     private var keypad = false
     private var typed = ""
@@ -41,8 +42,24 @@ object CallOverlay {
         val app = ctx.applicationContext
         val hfp = CarLink.hfpState() ?: -1
         val awake = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
-        if (hfp == 6 && lastHfp == 3) vocal = true
-        if (hfp < 4) vocal = false
+        if (hfp == 6 && lastHfp == 3) {
+            vocal = true
+            // Vocal (micro de la voiture) : la musique continuait par la liaison d'appel, son dégradé, et le micro
+            // l'entendait par les haut-parleurs, ce qui couvrait la voix (02/12). Pause le temps du vocal.
+            if (PhoneLink.playing.value) {
+                PhoneLink.command("pause"); pausedForVocal = true
+                WakeLog.add(app, "Vocal : musique mise en pause")
+            }
+        }
+        if (hfp < 4) {
+            vocal = false
+            if (pausedForVocal) {
+                pausedForVocal = false
+                // Petit délai : le téléphone rend d'abord le son à la liaison musique
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ PhoneLink.command("play") }, 1500)
+                WakeLog.add(app, "Vocal terminé : musique relancée")
+            }
+        }
         if (hfp in 0..6) lastHfp = hfp
         if (hfp < 4) { keypad = false; typed = ""; vendorLogged = false }
         if (hfp < 4 || !awake) { talkingSince = 0; hide(app); return }
