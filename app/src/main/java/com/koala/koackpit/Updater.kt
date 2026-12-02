@@ -167,8 +167,10 @@ object Updater {
             }
             // Appli compagnon présente : elle affiche l'écran de mise à jour et installe
             // Pas de markUserOpen ici : après la mise à jour, la surveillance doit pouvoir ramener Koackpit
-            if (UpdaterApp.handOff(app, f)) return@launch
+            // Dès la fin du téléchargement : « Installation… » sans bouton. Avant (0.20.28), pendant le passage à l'appli
+            // compagnon, la carte revenait à « Installer » alors que l'installation continuait toute seule (02/12).
             upd.status = "Installation…"
+            if (UpdaterApp.handOff(app, f)) return@launch
             val r = withContext(Dispatchers.IO) {
                 // Installation silencieuse via l'accès système : jamais d'écran d'installation Android
                 runCatching { RootAccess.silentInstall(app, f) { st -> upd.status = "Installation : $st" } }

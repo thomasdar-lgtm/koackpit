@@ -127,7 +127,16 @@ object CarLink {
     private fun btFun(f: Int, arg: Int = 0) = request(4, 2, Bundle().apply { putInt("bt_fun", f); putInt("arg_int", arg) }) != null
     /** Touche du clavier pendant un appel (0-9, *, #). */
     fun dtmf(c: Char) = "0123456789*#".indexOf(c).takeIf { it >= 0 }?.let { btFun(9, it) } ?: false
-    fun playPause() = btFun(FUN_PLAY_PAUSE)
-    fun next() = btFun(FUN_NEXT)
-    fun prev() = btFun(FUN_PREV)
+    fun playPause() { logBtn("lecture/pause"); btFun(FUN_PLAY_PAUSE) }
+    fun next() { logBtn("suivant"); btFun(FUN_NEXT) }
+    /**
+     * Boutons musique notés au journal avec la source et le titre : le 02/12, pendant un vocal, « précédent »
+     * semblait passer au titre suivant ; le journal dira ce qui a vraiment été envoyé et ce qui a suivi.
+     */
+    @Volatile var appCtx: android.content.Context? = null
+    private fun logBtn(name: String) {
+        val c = appCtx ?: return
+        Thread { runCatching { WakeLog.add(c, "Musique : appui sur $name (source ${currentSource()}, état Bluetooth ${hfpState() ?: "?"})") } }.start()
+    }
+    fun prev() { logBtn("précédent"); btFun(FUN_PREV) }
 }
