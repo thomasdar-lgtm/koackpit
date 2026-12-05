@@ -13,7 +13,9 @@ import java.net.URLEncoder
 /**
  * Pochettes d'album sans appli sur le téléphone : le Bluetooth donne le titre et l'artiste, et Koackpit
  * demande la pochette au catalogue public de Deezer (internet via le partage de connexion du téléphone).
- * Pochettes gardées sur l'autoradio (dossier cache) : un morceau déjà vu s'affiche sans internet.
+ * Pochettes gardées sur l'autoradio : un morceau déjà vu s'affiche sans internet.
+ * 0.20.43 : rangées dans les fichiers de l'appli et non plus dans le cache, qu'Android peut vider quand la mémoire
+ * manque ; lecture immédiate (sans attendre) quand la pochette est déjà connue.
  */
 object CoverArt {
     private val mem = object : LinkedHashMap<String, ImageBitmap?>(32, 0.75f, true) {
@@ -41,12 +43,44 @@ object CoverArt {
         return js.optJSONArray("data")?.optJSONObject(0)?.optJSONObject("album")?.optString("cover_big")?.takeIf { it.startsWith("http") }
     }
 
+    @Volatile private var moved = false
+    /** Dossier permanent des pochettes ; reprend celles de l'ancien dossier cache. */
+    private fun dir(ctx: Context): File {
+        val d = File(ctx.filesDir, "pochettes")
+        if (!moved) synchronized(this) {
+            if (!moved) {
+                moved = true; d.mkdirs()
+                File(ctx.cacheDir, "pochettes").listFiles()?.forEach { f -> runCatching { if (!File(d, f.name).exists()) f.renameTo(File(d, f.name)) else f.delete() } }
+            }
+        }
+        return d
+    }
+    private fun file(ctx: Context, k: String) = File(dir(ctx), "${k.hashCode().toUInt().toString(16)}.jpg")
+
+    /** Où la pochette a été trouvée la dernière fois (pour le journal) : mémoire, appareil, internet. */
+    @Volatile var lastSource = ""
+    @Volatile var timed = 0
+
+    /** Pochette déjà connue (mémoire ou appareil), sans internet. null si jamais vue. */
+    fun known(ctx: Context, title: String, artist: String): ImageBitmap? {
+        if (title.isBlank()) return null
+        val k = key(title, artist)
+        synchronized(mem) { mem[k]?.let { lastSource = "mémoire"; return it } }
+        val f = file(ctx, k)
+        if (!f.exists()) return null
+        val bmp = runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() ?: return null
+        synchronized(mem) { mem[k] = bmp }
+        lastSource = "appareil"
+        return bmp
+    }
+
     /** Pochette du morceau (appel réseau : jamais sur le fil principal). null si introuvable. */
     fun fetch(ctx: Context, title: String, artist: String): ImageBitmap? {
         if (title.isBlank()) return null
         val k = key(title, artist)
-        synchronized(mem) { if (mem.containsKey(k)) return mem[k] }
-        val file = File(ctx.cacheDir, "pochettes/${k.hashCode().toUInt().toString(16)}.jpg")
+        synchronized(mem) { if (mem.containsKey(k)) { lastSource = "mémoire"; return mem[k] } }
+        val file = file(ctx, k)
+        lastSource = if (file.exists()) "appareil" else "internet"
         val bytes = if (file.exists()) file.readBytes() else {
             val t = clean(title); val a = clean(artist)
             val url = (if (a.isNotEmpty()) search("artist:\"$a\" track:\"$t\"") else null) ?: search("$a $t".trim())

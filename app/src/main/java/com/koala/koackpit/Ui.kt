@@ -186,10 +186,25 @@ fun Caption(text: String) =
 fun Artwork(modifier: Modifier, title: String = "", artist: String = "") {
     // Pochette trouvée sur Deezer d'après le titre et l'artiste reçus en Bluetooth ; sinon la note de musique
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val found by androidx.compose.runtime.produceState<ImageBitmap?>(null, title, artist) {
-        value = if (title.isBlank()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CoverArt.fetch(ctx, title, artist) }
+    // Pochette déjà connue : affichée tout de suite. Sinon demandée à internet, et tant qu'elle n'est pas arrivée,
+    // on n'affiche plus la pochette du morceau d'avant (elle restait sous le nouveau titre jusqu'à l'arrivée).
+    val shownAt = androidx.compose.runtime.remember(title, artist) { android.os.SystemClock.elapsedRealtime() }
+    val known = androidx.compose.runtime.remember(title, artist) { CoverArt.known(ctx, title, artist) }
+    val fetched by androidx.compose.runtime.produceState<Pair<String, ImageBitmap?>?>(null, title, artist) {
+        if (known != null || title.isBlank()) return@produceState
+        val k = "$artist|$title"
+        value = k to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CoverArt.fetch(ctx, title, artist) }
     }
+    val found = known ?: fetched?.takeIf { it.first == "$artist|$title" }?.second
     val art = found ?: PhoneLink.artFor(title)
+    // Journal : délai entre le changement de titre et la pochette affichée (20 premiers morceaux après démarrage)
+    androidx.compose.runtime.LaunchedEffect(title, art != null) {
+        if (art != null && title.isNotBlank() && CoverArt.timed < 20) {
+            CoverArt.timed++
+            WakeLog.add(ctx, "Pochette affichée en ${android.os.SystemClock.elapsedRealtime() - shownAt} ms (" +
+                (if (found != null) CoverArt.lastSource else "téléphone") + ") : $title")
+        }
+    }
     // Style Pochette : l'accent prend la couleur dominante de la pochette
     androidx.compose.runtime.LaunchedEffect(art) {
         KTheme.cover.value = art?.let { a ->
