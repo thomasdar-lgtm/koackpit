@@ -33,6 +33,18 @@ object CanBus {
     /** Ouvrants ouverts (voir [Doors]). */
     val doors = mutableStateOf(0)
     @Volatile private var lastDoorsRaw = ""
+
+    /**
+     * Au retour du contact : l'état des ouvrants gardé depuis la coupure est périmé. On quitte la voiture porte
+     * ouverte (dernière trame reçue : « porte ouverte »), puis l'autoradio s'endort et ne voit pas la fermeture.
+     * Au réveil, la voiture ne renvoie l'état qu'au prochain changement : le bandeau « porte ouverte » restait
+     * affiché portes fermées (porte passager le 24/11, conducteur le 05/12 : journal du 02/12 12:07→05/12 04:25).
+     * On repart donc de « tout fermé » ; toute ouverture réelle renvoie une trame et réaffiche le bandeau.
+     */
+    fun resetDoorsOnWake(c: android.content.Context) {
+        if (doors.value != 0) WakeLog.add(c, "Ouvrants : état d'avant la veille (${Doors.label(doors.value)}) effacé au retour du contact")
+        doors.value = 0; lastDoorsRaw = ""
+    }
     @Volatile private var doorsLogged = 0
 
     /**

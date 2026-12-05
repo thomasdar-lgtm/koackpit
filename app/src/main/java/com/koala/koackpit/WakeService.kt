@@ -141,6 +141,7 @@ class WakeService : Service() {
 
         fun bringToFront(ctx: Context) {
             val app = ctx.applicationContext
+            CanBus.resetDoorsOnWake(app)   // à chaque réveil (contact ou démarrage complet)
             startupGuard(app)
             val h = Handler(Looper.getMainLooper())
             // Conduite au démarrage (réglage, activé par défaut) ou conduite en cours avant la veille :
