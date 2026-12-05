@@ -171,8 +171,8 @@ class MediaBridge : NotificationListenerService() {
             runCatching {
                 val tc = cur.transportControls
                 when (a) {
-                    "play" -> { tc.play(); if (pkg != null && System.currentTimeMillis() - verifying > 4000) { verifying = System.currentTimeMillis(); verifyPlay(cur, 0) } }
-                    "pause" -> tc.pause(); "next" -> tc.skipToNext(); "prev" -> tc.skipToPrevious()
+                    "play" -> { tc.play(); if (pkg != null) verifyPlay(cur, 0) }
+                    "pause" -> { resumeGen++; tc.pause() }; "next" -> tc.skipToNext(); "prev" -> tc.skipToPrevious()
                     "toggle" -> if (playing) tc.pause() else tc.play()
                     "seek" -> { tc.seekTo(ms); retrySeek(cur, ms, 0) }
                 }
@@ -181,38 +181,47 @@ class MediaBridge : NotificationListenerService() {
     }
 
     /**
-     * Relance vérifiée (1.13). Le 05/12, Deezer a reçu « lecture » 3 fois après un vocal et est resté en pause.
-     * 1,2 s après, on regarde l'état réel de sa session ; s'il n'a pas repris : 1) autres sessions de Deezer,
-     * 2) touche « lecture » simulée (comme un bouton de casque). Pas de bascule lecture/pause : deux relances
-     * rapprochées pourraient se rannuler. Une seule vérification à la fois.
+     * Relance après un vocal (1.14). Le 05/12 (1.13), Deezer a reçu « lecture » puis la touche lecture et est resté
+     * en pause : le téléphone sortait à peine du vocal. On surveille maintenant jusqu'à 60 s : tant que le téléphone
+     * est encore en mode appel/vocal on attend, puis on relance Deezer, et on revérifie toutes les 1,5 s
+     * (au plus 6 relances). Plus de touche simulée : elle a pu être reçue par l'assistant vocal (nouveau vocal
+     * ouvert juste après, 13:25:01). Une seule surveillance à la fois (une nouvelle relance la remplace), annulée par une pause.
      */
-    @Volatile private var verifying = 0L
+    @Volatile private var resumeGen = 0
+
     private fun verifyPlay(first: MediaController, step: Int) {
-        main.postDelayed({
-            val st = first.playbackState?.state
-            if (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) {
-                RadioWatch.add("Lecture : ${first.packageName} a repris (étape ${step + 1})"); return@postDelayed
-            }
-            RadioWatch.add("Lecture : ${first.packageName} toujours arrêté (état ${stateName(st)}, étape ${step + 1})")
-            val am = getSystemService(android.media.AudioManager::class.java)
-            fun key(code: Int) {
-                runCatching {
-                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
-                    am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
-                }.onFailure { RadioWatch.add("Lecture : touche refusée (${it.javaClass.simpleName})") }
-            }
-            when (step) {
-                0 -> {
-                    val others = runCatching { msm?.getActiveSessions(ComponentName(this, MediaBridge::class.java)) }.getOrNull().orEmpty()
-                        .filter { it.packageName == first.packageName && it.sessionToken != first.sessionToken }
-                    RadioWatch.add("Lecture : essai sur ${others.size} autre(s) session(s) de ${first.packageName}")
-                    others.forEach { c -> runCatching { c.transportControls.play() } }
+        val gen = ++resumeGen
+        val t0 = System.currentTimeMillis()
+        var tries = 1; var lastMode = -99
+        val am = getSystemService(android.media.AudioManager::class.java)
+        fun loop() {
+            main.postDelayed(loop@{
+                if (gen != resumeGen) return@loop
+                val st = first.playbackState?.state
+                val mode = am.mode
+                if (mode != lastMode) { lastMode = mode; RadioWatch.add("Lecture : téléphone en mode ${modeName(mode)}") }
+                if (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) {
+                    RadioWatch.add("Lecture : ${first.packageName} a repris (${(System.currentTimeMillis() - t0) / 1000} s, $tries relance(s))")
+                    return@loop
                 }
-                1 -> { RadioWatch.add("Lecture : touche lecture simulée"); key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) }
-                else -> return@postDelayed
-            }
-            verifyPlay(first, step + 1)
-        }, 1200)
+                if (System.currentTimeMillis() - t0 > 60_000) {
+                    RadioWatch.add("Lecture : abandon après 60 s ($tries relance(s), état ${stateName(st)}, mode ${modeName(mode)})"); return@loop
+                }
+                if (mode == android.media.AudioManager.MODE_NORMAL && tries < 6) {
+                    tries++
+                    RadioWatch.add("Lecture : ${first.packageName} en ${stateName(st)} → relance n°$tries")
+                    runCatching { first.transportControls.play() }
+                }
+                loop()
+            }, 1500)
+        }
+        loop()
+    }
+
+    private fun modeName(m: Int) = when (m) {
+        android.media.AudioManager.MODE_NORMAL -> "normal"; android.media.AudioManager.MODE_IN_CALL -> "appel"
+        android.media.AudioManager.MODE_IN_COMMUNICATION -> "vocal/communication"; android.media.AudioManager.MODE_RINGTONE -> "sonnerie"
+        else -> m.toString()
     }
 
     private fun stateName(s: Int?) = when (s) {

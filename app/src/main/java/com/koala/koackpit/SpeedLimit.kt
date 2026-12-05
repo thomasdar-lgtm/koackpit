@@ -231,7 +231,9 @@ object SpeedLimit {
         for (n in SERVERS.indices) {
             val url = SERVERS[(server + n) % SERVERS.size]
             val t = runCatching { post(url, q) }.getOrNull() ?: continue
-            if (runCatching { JSONObject(t).optString("remark") }.getOrDefault("").isNotBlank()) continue
+            // Réponse d'erreur en page web (05/12 : « runtime error: open64 … osm3s_osm_base » sur tous les serveurs)
+            val js = runCatching { JSONObject(t) }.getOrNull() ?: continue
+            if (js.optString("remark").isNotBlank() || !js.has("elements")) continue
             return t
         }
         return null
@@ -254,7 +256,11 @@ object SpeedLimit {
         for (n in SERVERS.indices) {
             val url = SERVERS[(server + n) % SERVERS.size]
             try {
-                txt = post(url, q)
+                txt = post(url, q).also {
+                    // Page d'erreur au lieu des données (serveur en panne, 05/12) : serveur suivant
+                    if (!it.trimStart().startsWith("{")) throw java.io.IOException("serveur en panne : " +
+                        (Regex("Error</strong>:\\s*([^<]{0,60})").find(it)?.groupValues?.get(1) ?: it.take(40)))
+                }
                 if ((server + n) % SERVERS.size != server) { server = (server + n) % SERVERS.size; log("serveur utilisé : $url") }
                 break
             } catch (e: Exception) { err = e }
