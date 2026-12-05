@@ -166,10 +166,22 @@ object PhoneLink {
                         val arr = get("http://$gw:$PORT/notifs?since=$notifSeq")?.let { runCatching { org.json.JSONArray(String(it)) }.getOrNull() }
                         if (arr != null) {
                             notifSeq = seq
-                            val list = (0 until arr.length()).map { arr.getJSONObject(it) }.map {
+                            // 05/12 : en montant dans la voiture, des notifications reçues (et supprimées) pendant
+                            // l'absence s'affichaient encore. Garde-fou : rien de plus de 3 min n'est montré, et le
+                            // journal dit d'où elles venaient (numéros, âge) pour trouver la cause exacte.
+                            val now = System.currentTimeMillis()
+                            val clockOk = now > 1_767_225_600_000L        // horloge de l'autoradio réglée (après 2026)
+                            val all = (0 until arr.length()).map { arr.getJSONObject(it) }
+                            val fresh = all.filter { !clockOk || it.optLong("time", now) > now - 180_000 }
+                            app?.let { a ->
+                                val oldest = all.minOfOrNull { it.optLong("time", now) }?.let { (now - it) / 1000 } ?: 0
+                                WakeLog.add(a, "Notifications : ${all.size} reçue(s) (n°${all.minOfOrNull { it.optInt("seq") }}→$seq, dernier contact il y a ${gap / 1000} s), " +
+                                    "${all.size - fresh.size} ancienne(s) ignorée(s), la plus ancienne il y a $oldest s")
+                            }
+                            val list = fresh.map {
                                 NotifOverlay.Notif(it.optString("appName"), it.optString("title"), it.optString("text"), it.optString("kind") == "call")
                             }
-                            app?.let { a -> main.post { NotifOverlay.show(a, list) } }
+                            if (list.isNotEmpty()) app?.let { a -> main.post { NotifOverlay.show(a, list) } }
                         }
                     }
                     main.post {
