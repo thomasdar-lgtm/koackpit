@@ -69,7 +69,16 @@ import java.util.Locale
 enum class Screen { HOME, APPS, SETTINGS, CAR, SLIM }
 
 class MainActivity : ComponentActivity() {
-    companion object { @Volatile var visible = false }
+    companion object {
+        @Volatile var visible = false
+        @Volatile var started = false
+        @Volatile var current: java.lang.ref.WeakReference<MainActivity>? = null
+    }
+
+    // Cycle de vie noté au journal (figeage de l'accueil au réveil, 05/12) : on saura s'il était au premier plan
+    private fun life(e: String) = WakeLog.add(applicationContext, "Accueil : $e")
+    override fun onStart() { super.onStart(); started = true; UiPulse.lastCompose = android.os.SystemClock.uptimeMillis(); life("affiché (onStart)") }
+    override fun onStop() { super.onStop(); started = false; life("caché (onStop)") }
     private val screen = mutableStateOf(Screen.HOME)
     private val upd = UpdateHub.state
     private val resumes = mutableStateOf(0)
@@ -82,11 +91,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        life(if (hasFocus) "reçoit la main (focus)" else "perd la main (focus)")
         if (hasFocus) fullScreen()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        current = java.lang.ref.WeakReference(this)
         DayNight.tick(this)   // thème jour/nuit dès l'ouverture
         // Sécurité accès système : vérifiée après 20 s seulement. Juste après une mise à jour, l'appli
         // compagnon l'utilise encore pour rouvrir Koackpit : le fermer tout de suite coupait sa connexion
@@ -108,19 +119,21 @@ class MainActivity : ComponentActivity() {
         })
         fullScreen()
         FrameWatch.attach(this)
-        setContent { Scaled { Koackpit(screen, upd, resumes.value) } }
+        setContent { Scaled { Koackpit(screen, upd, resumes.value); UiPulse.Beat() } }
     }
 
     /** Chaque retour sur Koackpit relance la recherche de mise à jour (au plus une fois par minute). */
     override fun onPause() {
         super.onPause()
         visible = false
+        life("en pause (onPause)")
     }
 
     override fun onResume() {
         super.onResume()
         fullScreen()
         visible = true
+        life("actif (onResume)")
         resumes.value++
     }
 

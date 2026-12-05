@@ -266,6 +266,7 @@ class WakeService : Service() {
         override fun run() {
             runCatching { UpdateOverlay.tick(this@WakeService) }
             runCatching { InboxOverlay.tick(this@WakeService) }
+            runCatching { UiPulse.check(this@WakeService, (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             runCatching { CallOverlay.tick(this@WakeService) }
             runCatching { LinkStatus.tick(this@WakeService) }
             runCatching { DayNight.tick(this@WakeService) }
