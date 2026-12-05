@@ -291,14 +291,16 @@ object Radar {
         val list = around(ctx, s) ?: return null
         if (list.isEmpty()) return true
         val here = (testStreet ?: SpeedLimit.currentStreet())?.let(::norm)?.takeIf { it.isNotBlank() }
-        fun match(r: Road) = here == null || r.names.split(',').any { n ->
+        fun match(r: Road) = here != null && r.names.split(',').any { n ->
             n == here || (n.length > 3 && here.length > 3 && (n.contains(here) || here.contains(n)))
         }
         var ours = list.filter(::match)
         val byName = ours.isNotEmpty()
-        // Nom différent selon la source (05/12 : HERE « Route de l'Océan », OpenStreetMap « D824 ») : on garde alors
-        // les routes du radar orientées comme notre trajet (dans un sens ou dans l'autre). Aucune → route qui croise.
-        if (!byName && loc.hasBearing()) ours = list.filter { angle(loc.bearing, it.cap).let { a -> a < 35 || a > 145 } }
+        // Nom différent selon la source (05/12 : HERE « Route de l'Océan », OpenStreetMap « D824 »), ou nom de notre
+        // route inconnu (05/12 19:23 : « ? », toutes les routes étaient retenues → alerte d'une route qui croisait) :
+        // on garde les routes du radar orientées comme notre trajet (dans un sens ou dans l'autre).
+        // Aucune → route qui croise. Sans direction connue : prudence, toutes.
+        if (!byName) ours = if (loc.hasBearing()) list.filter { angle(loc.bearing, it.cap).let { a -> a < 35 || a > 145 } } else list
         if (ours.isEmpty()) {
             log("radar n°${s.n} ignoré : routes du radar « ${list.joinToString(" / ") { it.names.ifBlank { "?" } }} », on roule sur « ${SpeedLimit.currentStreet()} »")
             return false
