@@ -158,8 +158,15 @@ class MediaBridge : NotificationListenerService() {
      * Donc : d'abord la session suivie seule (comme en 1.2) ; si 1 s plus tard la position n'a pas bougé,
      * on essaie les autres sessions de la même appli, une par une.
      */
-    private fun command(a: String, ms: Long) {
-        val cur = current ?: return
+    private fun command(a: String, ms: Long, pkg: String? = null) {
+        // Appli visée (1.12) : après un vocal, la session suivie pouvait avoir changé (appli Claude…) et « lecture »
+        // partait vers la mauvaise appli : Deezer restait en pause (05/12). On vise alors l'appli mise en pause.
+        val byPkg = pkg?.takeIf { it != current?.packageName }?.let { p ->
+            runCatching { msm?.getActiveSessions(ComponentName(this, MediaBridge::class.java)) }.getOrNull().orEmpty()
+                .firstOrNull { it.packageName == p }
+        }
+        if (pkg != null) RadioWatch.add("Commande $a pour $pkg → session ${byPkg?.packageName ?: current?.packageName ?: "aucune"}")
+        val cur = byPkg ?: current ?: return
         main.post {
             runCatching {
                 val tc = cur.transportControls
@@ -336,7 +343,8 @@ class MediaBridge : NotificationListenerService() {
                     path.startsWith("/cmd") -> {
                         val a = Regex("a=(\\w+)").find(path)?.groupValues?.get(1).orEmpty()
                         val ms = Regex("ms=(\\d+)").find(path)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-                        command(a, ms)
+                        val pkg = Regex("pkg=([\\w.]+)").find(path)?.groupValues?.get(1)
+                        command(a, ms, pkg)
                         reply("text/plain", "OK".toByteArray())
                     }
                     line.startsWith("POST") && path.startsWith("/diag") && bodyLen > 0 -> {

@@ -53,11 +53,14 @@ object PhoneLink {
     }
 
     /** Commande du lecteur du téléphone : toggle, play, pause, next, prev, seek (ms). */
-    fun command(a: String, ms: Long = 0) {
+    /** Appli de musique du téléphone (nom technique), d'après le dernier état reçu. */
+    @Volatile var appPkg: String = ""
+
+    fun command(a: String, ms: Long = 0, pkg: String? = null) {
         val gw = gateway() ?: return
         fastUntil = android.os.SystemClock.elapsedRealtime() + 4000
         Thread {
-            get("http://$gw:$PORT/cmd?a=$a&ms=$ms")
+            get("http://$gw:$PORT/cmd?a=$a&ms=$ms" + (pkg?.takeIf { it.isNotBlank() }?.let { "&pkg=$it" } ?: ""))
             app?.let { WakeLog.add(it, "Commande lecture envoyée au téléphone : $a" + if (a == "seek") " ${ms / 1000} s" else "") }
         }.start()
         // Pas de position supposée : la barre suit ce que le téléphone renvoie (si Deezer refuse, elle ne bouge pas)
@@ -171,6 +174,7 @@ object PhoneLink {
                     }
                     main.post {
                         appName.value = friendly(js.optString("app"))
+                        if (js.optString("app").isNotBlank()) appPkg = js.optString("app")
                         val b = js.optInt("batt", -1)
                         battery.value = if (b >= 0) b to js.optBoolean("charging") else null
                         duration.value = js.optLong("dur", 0L)

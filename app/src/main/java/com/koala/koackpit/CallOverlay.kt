@@ -31,6 +31,7 @@ object CallOverlay {
     /** Vocal ou assistant : passage direct de « connecté » à « en appel », sans sonnerie ni numérotation (journal du 17/11). */
     private var vocal = false
     private var pausedForVocal = false
+    private var pausedPkg = ""
     private var duration: TextView? = null
     private var keypad = false
     private var typed = ""
@@ -47,17 +48,25 @@ object CallOverlay {
             // Vocal (micro de la voiture) : la musique continuait par la liaison d'appel, son dégradé, et le micro
             // l'entendait par les haut-parleurs, ce qui couvrait la voix (02/12). Pause le temps du vocal.
             if (PhoneLink.playing.value) {
-                PhoneLink.command("pause"); pausedForVocal = true
-                WakeLog.add(app, "Vocal : musique mise en pause")
+                pausedPkg = PhoneLink.appPkg
+                PhoneLink.command("pause", pkg = pausedPkg); pausedForVocal = true
+                WakeLog.add(app, "Vocal : musique mise en pause ($pausedPkg)")
             }
         }
         if (hfp < 4) {
             vocal = false
             if (pausedForVocal) {
                 pausedForVocal = false
-                // Petit délai : le téléphone rend d'abord le son à la liaison musique
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ PhoneLink.command("play") }, 1500)
-                WakeLog.add(app, "Vocal terminé : musique relancée")
+                // Relance visée sur l'appli mise en pause (pas « la session suivie », qui a pu changer pendant le
+                // vocal : la musique ne repartait pas, 05/12). Puis vérification : jusqu'à 2 nouveaux essais.
+                val pkg = pausedPkg
+                val h = android.os.Handler(android.os.Looper.getMainLooper())
+                for ((i, d) in listOf(1500L, 4500L, 8000L).withIndex()) h.postDelayed({
+                    if (i == 0 || !PhoneLink.playing.value) {
+                        PhoneLink.command("play", pkg = pkg)
+                        WakeLog.add(app, "Vocal terminé : relance de la musique (essai ${i + 1}, $pkg)")
+                    }
+                }, d)
             }
         }
         if (hfp in 0..6) lastHfp = hfp
