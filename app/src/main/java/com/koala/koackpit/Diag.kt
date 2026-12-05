@@ -147,6 +147,12 @@ object Diag {
             "Mémoire" to "dumpsys meminfo 2>&1 | sed -n '1,45p'",
             "Processeur" to "cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>&1 | sort | uniq -c; top -b -n 1 -m 15 2>&1 | head -n 25",
             "Service car" to "dumpsys car 2>&1 | head -n 150",
+            // Chemin du son (05/12) : la musique Bluetooth passe-t-elle par Android (effets possibles) ou directement
+            // du module Bluetooth à la puce son ? Pistes en cours, effets actifs, sorties.
+            "Son : pistes et sorties" to "dumpsys media.audio_flinger 2>&1 | grep -v '^ *$' | head -n 220",
+            "Son : effets" to "dumpsys media.audio_flinger 2>&1 | grep -i -A3 effect | head -n 60",
+            "Son : focus et volumes" to "dumpsys audio 2>&1 | sed -n '1,80p'",
+            "Son : réglages autoradio" to "getprop | grep -i -E 'audio|a2dp|eq|dsp|sound' | head -n 60",
         )
         val script = cmds.joinToString("; ") { (t, c) -> "echo; echo '=== $t'; $c" }
         append(runCatching { RootAccess.run(ctx, script, 60_000) }.getOrElse { "Accès système indisponible : ${it.message}" })
