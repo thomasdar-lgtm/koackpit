@@ -17,6 +17,16 @@ import android.media.audiofx.Equalizer
  * Chaque tentative est notée au journal (accepté / refusé et pourquoi).
  */
 object SoundFx {
+    /** Réglage du son (écran « Son ») : basses, médiums, aigus en dB, renfort des basses à faible volume. */
+    data class Tone(val bass: Int, val mid: Int, val treble: Int, val loud: Boolean)
+    val presets = listOf(
+        "Neutre" to Tone(0, 0, 0, false),
+        "Basses" to Tone(6, 0, -2, true),      // l'essai 1 validé le 05/12, aigus adoucis (tweeters d'origine)
+        "Voix" to Tone(-2, 3, 0, false),
+    )
+    fun tone(c: Context) = prefs(c).run { Tone(getInt("sonB", 6), getInt("sonM", 0), getInt("sonA", -2), getBoolean("sonL", true)) }
+    fun setTone(c: Context, t: Tone) = prefs(c).edit().putInt("sonB", t.bass).putInt("sonM", t.mid).putInt("sonA", t.treble).putBoolean("sonL", t.loud).apply()
+
     private var fx: AudioEffect? = null
     private var fxSession = -1
     private var fxMode = 0

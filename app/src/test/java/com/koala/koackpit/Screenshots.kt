@@ -415,6 +415,7 @@ open class Screenshots {
     @Test fun r_tuiles() = reglagesShot("r-tuiles", null)
     @Test fun r_theme() = reglagesShot("r-theme", "theme")
     @Test fun r_autoradio() = reglagesShot("r-autoradio", "autoradio")
+    @Test fun r_son() = reglagesShot("r-son", "son")
 
     // ---------- 0.19.0 : zones de danger ----------
     private fun accueilRadar(name: String, a: Radar.Alert, speed: Int) = captureRoboImage("build/screens/${p}$name.png") { Scaled {
