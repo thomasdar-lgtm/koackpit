@@ -377,7 +377,7 @@ private fun SoundScreen(onBack: () -> Unit) {
                     ToneSlider("Basses", t.bass) { set(t.copy(bass = it)) }
                     ToneSlider("Médiums", t.mid) { set(t.copy(mid = it)) }
                     ToneSlider("Aigus", t.treble) { set(t.copy(treble = it)) }
-                    Text("Limiteur toujours actif : le son ne sature pas, même basses à fond.",
+                    Text("Limiteur toujours actif : jamais de saturation.",
                         color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
@@ -388,7 +388,7 @@ private fun SoundScreen(onBack: () -> Unit) {
 /** Curseur −6 … +6 dB par pas de 1 : on touche ou on glisse sur la barre. */
 @Composable
 private fun ToneSlider(label: String, value: Int, onChange: (Int) -> Unit) {
-    Column(Modifier.padding(bottom = 10.dp)) {
+    Column(Modifier.padding(bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             Text(db(value), color = AccentText, fontSize = 15.sp, fontWeight = FontWeight.Black)
