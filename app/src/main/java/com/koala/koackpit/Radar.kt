@@ -294,7 +294,11 @@ object Radar {
         fun match(r: Road) = here == null || r.names.split(',').any { n ->
             n == here || (n.length > 3 && here.length > 3 && (n.contains(here) || here.contains(n)))
         }
-        val ours = list.filter(::match)
+        var ours = list.filter(::match)
+        val byName = ours.isNotEmpty()
+        // Nom différent selon la source (05/12 : HERE « Route de l'Océan », OpenStreetMap « D824 ») : on garde alors
+        // les routes du radar orientées comme notre trajet (dans un sens ou dans l'autre). Aucune → route qui croise.
+        if (!byName && loc.hasBearing()) ours = list.filter { angle(loc.bearing, it.cap).let { a -> a < 35 || a > 145 } }
         if (ours.isEmpty()) {
             log("radar n°${s.n} ignoré : routes du radar « ${list.joinToString(" / ") { it.names.ifBlank { "?" } }} », on roule sur « ${SpeedLimit.currentStreet()} »")
             return false
@@ -302,7 +306,7 @@ object Radar {
         // Route parallèle (05/12) : on roule sur une petite route qui longe une 2×2 voies, à moins de 35 m du
         // radar de la 2×2. Le radar est sur la 2×2 si l'une de ses chaussées (sens unique, autre nom) est au moins
         // aussi proche que notre route, ou si une autre route est nettement plus proche que la nôtre.
-        if (here != null) {
+        if (here != null && byName) {
             val oursD = ours.minOf { it.d }
             val others = list.filter { it !in ours }
             val dual = others.filter { it.oneway }.minByOrNull { it.d }
