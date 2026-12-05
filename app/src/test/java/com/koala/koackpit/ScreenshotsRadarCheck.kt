@@ -100,4 +100,34 @@ class ScreenshotsRadarCheck {
         assertTrue("radar d'en face : pas d'alerte attendue", o.first == null)
         assertTrue("vers l'ouest : alerte attendue", w.first != null && w.first!! < 0)
     }
+
+    /**
+     * 05/12 : route parallèle à une 2×2 voies (D824 / Route de Peyrehitte, relevé OSM du 27/11) et vitesse du
+     * bandeau = limitation de la route du radar (et non celle où l'on roule).
+     */
+    @Test
+    fun route_parallele_et_vitesse() {
+        val lines = listOf("ETD;80;43.85137;-0.738436")
+        Radar.testRoads = mapOf(0 to "d824,routedemontdemarsan|1|62|9|110\nroutedepeyrehitte|0|62|10|80\nd824,routedaxbayonne|1|242|23|110")
+        Radar.testStreet = "Route de Peyrehitte"
+        Radar.loadFrom(lines)
+        val par = summary("Route de Peyrehitte vers l'est (radar de la D824)", drive(43.85137, -0.738436, 62f, 80, 2500, 1500))
+        Radar.testStreet = "D824"
+        Radar.loadFrom(lines)
+        val d = drive(43.85137, -0.738436, 62f, 110, 2500, 1500)
+        val dd = summary("D824 vers l'est", d)
+        val shown = d.firstOrNull { it.second != null }?.second?.vma
+        Radar.testRoads = mapOf(0 to "avenuedupresident|0|90|6|50")
+        Radar.testStreet = "Avenue du Président"
+        Radar.loadFrom(lines)
+        val v50 = drive(43.85137, -0.738436, 90f, 70, 1500, 0).firstOrNull { it.second != null }?.second?.vma
+        out.append("Vitesse affichée : D824 → $shown, avenue en zone 50 → $v50\n")
+        java.io.File("build/screens").mkdirs()
+        java.io.File("build/screens/radar-parallele.txt").writeText(out.toString())
+        Radar.testRoads = null; Radar.testStreet = null
+        assertTrue("route parallèle : pas d'alerte", par.first == null)
+        assertTrue("D824 : alerte", dd.first != null)
+        assertTrue("D824 : 110 affiché ($shown)", shown == 110)
+        assertTrue("zone 50 : 50 affiché ($v50)", v50 == 50)
+    }
 }

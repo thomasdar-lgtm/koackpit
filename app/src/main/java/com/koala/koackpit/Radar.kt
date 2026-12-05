@@ -159,13 +159,20 @@ object Radar {
      * Feu rouge / passage à niveau : pas de vitesse.
      */
     private fun shownVma(s: Spot): Int? =
-        if (s.type == "ETFR" || s.type == "ETPN") null else SpeedLimit.limit.value ?: s.vma
+        if (s.type == "ETFR" || s.type == "ETPN") null else radarLimit[s.n] ?: s.vma
+
+    /**
+     * Limitation de la route du radar, au droit du radar (OpenStreetMap), retenue quand on le valide.
+     * Avant (0.20.11 → 0.20.36), le bandeau montrait la limitation de la route où l'on roule : 80 en
+     * approchant d'un radar placé en zone 50 (05/12), ou celle d'une route voisine.
+     */
+    private val radarLimit = HashMap<Int, Int>()
 
     // Routes autour de chaque radar, gardées d'un trajet à l'autre ; « ? » = pas de réponse (ce trajet seulement)
     private val near = HashMap<Int, String>()
 
     private fun known(ctx: Context, s: Spot): Boolean = near.containsKey(s.n) ||
-        ctx.getSharedPreferences("radar-routes", Context.MODE_PRIVATE).contains("o${s.n}")
+        ctx.getSharedPreferences("radar-routes", Context.MODE_PRIVATE).contains("q${s.n}")
     @Volatile private var asking = -1
     private var asked = 0L
 
@@ -178,11 +185,13 @@ object Radar {
      */
     /** Essais sans réseau : routes fournies par le test (n° de radar → lignes « noms|sensunique|cap|distance »). */
     internal var testRoads: Map<Int, String>? = null
+    /** Essais : rue où l'on roule (à la place de celle donnée par HERE). */
+    internal var testStreet: String? = null
 
     private fun around(ctx: Context, s: Spot): List<Road>? {
         testRoads?.let { t -> return t[s.n]?.lines()?.mapNotNull(Road::parse) ?: emptyList() }
         val p = ctx.getSharedPreferences("radar-routes", Context.MODE_PRIVATE)
-        val raw = near[s.n] ?: p.getString("o${s.n}", null)?.also { near[s.n] = it }
+        val raw = near[s.n] ?: p.getString("q${s.n}", null)?.also { near[s.n] = it }
         if (raw != null) return if (raw == "?") emptyList() else raw.lines().mapNotNull(Road::parse)
         val now = SystemClock.elapsedRealtime()
         if (asking == s.n && now - asked < 25_000) return null
@@ -194,18 +203,18 @@ object Radar {
             if (r != null) {
                 val txt = r.joinToString("\n") { it.line() }
                 near[s.n] = txt
-                p.edit().putString("o${s.n}", txt).apply()
+                p.edit().putString("q${s.n}", txt).apply()
             } else near[s.n] = "?"
             asking = -1
         }.start()
         return null
     }
 
-    private class Road(val names: String, val oneway: Boolean, val cap: Int, val d: Int) {
-        fun line() = "$names|${if (oneway) 1 else 0}|$cap|$d"
+    private class Road(val names: String, val oneway: Boolean, val cap: Int, val d: Int, val limit: Int? = null) {
+        fun line() = "$names|${if (oneway) 1 else 0}|$cap|$d|${limit ?: ""}"
         companion object {
-            fun parse(l: String): Road? = l.split('|').takeIf { it.size == 4 }?.let {
-                Road(it[0], it[1] == "1", it[2].toIntOrNull() ?: return null, it[3].toIntOrNull() ?: return null)
+            fun parse(l: String): Road? = l.split('|').takeIf { it.size == 4 || it.size == 5 }?.let {
+                Road(it[0], it[1] == "1", it[2].toIntOrNull() ?: return null, it[3].toIntOrNull() ?: return null, it.getOrNull(4)?.toIntOrNull())
             }
         }
     }
@@ -241,7 +250,11 @@ object Radar {
             if (ow == "-1") bestCap = (bestCap + 180) % 360
             val names = listOf(t.optString("ref"), t.optString("name")).flatMap { it.split(';') }
                 .map(::norm).filter { it.isNotBlank() }.joinToString(",")
-            out += Road(names, oneway, bestCap.roundToInt(), bestD.roundToInt())
+            val ms = t.optString("maxspeed").lowercase()
+            val limit = ms.takeWhile { it.isDigit() }.toIntOrNull() ?: when {
+                "urban" in ms -> 50; "rural" in ms -> 80; "motorway" in ms -> 130; "zone30" in ms -> 30; else -> null
+            }
+            out += Road(names, oneway, bestCap.roundToInt(), bestD.roundToInt(), limit)
         }
         return out
     }
@@ -262,7 +275,7 @@ object Radar {
     private fun sameRoad(ctx: Context, s: Spot, loc: Location): Boolean? {
         val list = around(ctx, s) ?: return null
         if (list.isEmpty()) return true
-        val here = SpeedLimit.currentStreet()?.let(::norm)?.takeIf { it.isNotBlank() }
+        val here = (testStreet ?: SpeedLimit.currentStreet())?.let(::norm)?.takeIf { it.isNotBlank() }
         fun match(r: Road) = here == null || r.names.split(',').any { n ->
             n == here || (n.length > 3 && here.length > 3 && (n.contains(here) || here.contains(n)))
         }
@@ -271,15 +284,34 @@ object Radar {
             log("radar n°${s.n} ignoré : routes du radar « ${list.joinToString(" / ") { it.names.ifBlank { "?" } }} », on roule sur « ${SpeedLimit.currentStreet()} »")
             return false
         }
-        if (!loc.hasBearing()) return true
-        val ways = ours.filter { it.oneway }
-        if (ways.isEmpty()) return true
-        val mine = ways.filter { angle(loc.bearing, it.cap) < 70 }.minByOrNull { it.d }
-        val other = ways.filter { angle(loc.bearing, it.cap) > 110 }.minByOrNull { it.d }
-        if (other != null && (mine == null || other.d + 3 < mine.d)) {
-            log("radar n°${s.n} ignoré : sur la chaussée d'en face (${other.d} m contre ${mine?.d ?: "–"} m)")
-            return false
+        // Route parallèle (05/12) : on roule sur une petite route qui longe une 2×2 voies, à moins de 35 m du
+        // radar de la 2×2. Le radar est sur la 2×2 si l'une de ses chaussées (sens unique, autre nom) est au moins
+        // aussi proche que notre route, ou si une autre route est nettement plus proche que la nôtre.
+        if (here != null) {
+            val oursD = ours.minOf { it.d }
+            val others = list.filter { it !in ours }
+            val dual = others.filter { it.oneway }.minByOrNull { it.d }
+            val closer = others.minByOrNull { it.d }
+            if ((ours.none { it.oneway } && dual != null && dual.d <= oursD + 15) || (closer != null && closer.d + 4 < oursD)) {
+                val r = dual ?: closer!!
+                log("radar n°${s.n} ignoré : sur la route voisine « ${r.names.ifBlank { "?" }} » (${r.d} m contre $oursD m pour la nôtre)")
+                return false
+            }
         }
+        var chosen = ours.minByOrNull { it.d }
+        if (loc.hasBearing()) {
+            val ways = ours.filter { it.oneway }
+            if (ways.isNotEmpty()) {
+                val mine = ways.filter { angle(loc.bearing, it.cap) < 70 }.minByOrNull { it.d }
+                val other = ways.filter { angle(loc.bearing, it.cap) > 110 }.minByOrNull { it.d }
+                if (other != null && (mine == null || other.d + 3 < mine.d)) {
+                    log("radar n°${s.n} ignoré : sur la chaussée d'en face (${other.d} m contre ${mine?.d ?: "–"} m)")
+                    return false
+                }
+                if (mine != null) chosen = mine
+            }
+        }
+        chosen?.limit?.let { radarLimit[s.n] = it } ?: radarLimit.remove(s.n)
         return true
     }
 
