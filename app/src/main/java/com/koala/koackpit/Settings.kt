@@ -345,7 +345,7 @@ private fun db(v: Int) = if (v > 0) "+$v dB" else "$v dB"
 private fun SoundScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     var t by remember { mutableStateOf(SoundFx.tone(ctx)) }
-    fun set(n: SoundFx.Tone) { t = n; SoundFx.setTone(ctx, n) }
+    fun set(n: SoundFx.Tone) { if (n != t) { t = n; SoundFx.setTone(ctx, n) } }
     Column(Modifier.fillMaxSize()) {
         Header("Son", onBack)
         Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -390,14 +390,14 @@ private fun SoundScreen(onBack: () -> Unit) {
 private fun ToneSlider(label: String, value: Int, onChange: (Int) -> Unit) {
     Column(Modifier.padding(bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-            Text(db(value), color = AccentText, fontSize = 15.sp, fontWeight = FontWeight.Black)
+            Text(label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(db(value), color = AccentText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxWidth().height(34.dp)
                 .pointerInput(Unit) {
-                    fun pick(x: Float) = (((x / size.width).coerceIn(0f, 1f) * 12f) - 6f).let { kotlin.math.round(it).toInt() }
+                    fun pick(x: Float): Int { val rr = 11.dp.toPx(); return ((((x - rr) / (size.width - 2 * rr)).coerceIn(0f, 1f) * 12f) - 6f).let { kotlin.math.round(it).toInt() } }
                     awaitEachGesture {
                         val down = awaitFirstDown(); onChange(pick(down.position.x))
                         do {
@@ -408,13 +408,18 @@ private fun ToneSlider(label: String, value: Int, onChange: (Int) -> Unit) {
             contentAlignment = Alignment.CenterStart,
         ) {
             val w = maxWidth
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Navy))
-            // Partie colorée depuis le zéro (milieu) jusqu'à la valeur
+            val r = 11.dp                                   // rayon du curseur : la barre va d'un centre à l'autre
+            val track = w - r * 2
+            fun x(v: Int) = r + track * ((v + 6) / 12f)
+            // Repères discrets à chaque dB, un peu plus marqué au zéro
+            for (v in -6..6) Box(Modifier.padding(start = x(v) - 1.dp).width(2.dp).height(if (v == 0) 14.dp else 6.dp)
+                .clip(RoundedCornerShape(1.dp)).background(Muted.copy(alpha = if (v == 0) 0.8f else 0.35f)))
+            Box(Modifier.padding(start = r).width(track).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Muted.copy(alpha = 0.3f)))
+            // Partie colorée depuis le zéro jusqu'à la valeur
             val lo = minOf(0, value); val hi = maxOf(0, value)
-            Box(Modifier.padding(start = w * ((lo + 6) / 12f)).width(w * ((hi - lo) / 12f)).height(8.dp)
-                .clip(RoundedCornerShape(4.dp)).accentBg(RoundedCornerShape(4.dp), glow = false))
-            Box(Modifier.padding(start = w / 2 - 1.dp).width(2.dp).height(16.dp).background(Muted))
-            Box(Modifier.padding(start = (w * ((value + 6) / 12f) - 13.dp).coerceIn(0.dp, w - 26.dp)).size(26.dp)
+            Box(Modifier.padding(start = x(lo)).width(x(hi) - x(lo)).height(4.dp)
+                .clip(RoundedCornerShape(2.dp)).accentBg(RoundedCornerShape(2.dp), glow = false))
+            Box(Modifier.padding(start = x(value) - r).size(r * 2).clip(CircleShape).background(Ink).padding(3.dp)
                 .clip(CircleShape).accentBg(CircleShape, glow = false))
         }
     }
