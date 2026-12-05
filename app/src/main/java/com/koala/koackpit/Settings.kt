@@ -314,9 +314,18 @@ private fun AutoradioScreen(
                 // Essai du traitement du son par Android (05/12) : à retirer ou remplacer par l'égaliseur complet
                 SettingsSection("Test son (essai)") {
                     val ctx = LocalContext.current
-                    var on by remember { mutableStateOf(SoundFx.enabled(ctx)) }
-                    TwoChoice("Activé", "Désactivé", on) { on = it; SoundFx.setEnabled(ctx, it) }
-                    Text("Ajoute un gros renfort de basses, pour vérifier que l'autoradio accepte le traitement du son. Baisse le volume avant.",
+                    var m by remember { mutableStateOf(SoundFx.mode(ctx)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((v, label) in listOf(0 to "Aucun", 1 to "Essai 1", 2 to "Essai 2", 3 to "Essai 3")) {
+                            val on = m == v
+                            Box(
+                                Modifier.clip(RoundedCornerShape(12.dp))
+                                    .then(if (on) Modifier.accentBg(RoundedCornerShape(12.dp), glow = false) else Modifier.background(Navy))
+                                    .clickable { m = v; SoundFx.setMode(ctx, v) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                            ) { Text(label, color = if (on) OnAccent else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black) }
+                        }
+                    }
+                    Text("Chaque essai ajoute +6 dB dans les basses d'une façon différente. Compare-les musique en marche.",
                         color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 SettingsSection("Applis de l'autoradio") {

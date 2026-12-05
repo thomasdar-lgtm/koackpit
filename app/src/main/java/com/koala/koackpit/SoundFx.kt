@@ -1,72 +1,86 @@
 package com.koala.koackpit
 
 import android.content.Context
-import android.media.audiofx.BassBoost
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 
 /**
- * ESSAI du traitement du son par Android (05/12). La musique Bluetooth passe par le mélangeur d'Android
- * (diagnostic : piste du module « blink », 44,1 kHz), donc ses effets peuvent s'y appliquer, si le fabricant ne
- * les bloque pas. L'essai : un gros renfort de basses, impossible à rater, posé à deux endroits :
- * - sur la sortie générale (session 0) ;
- * - sur la piste du module Bluetooth (son numéro change à chaque reconnexion : relu toutes les 10 s).
+ * ESSAI du traitement du son par Android.
+ * 1er essai (0.20.33) : égaliseur +15 dB + renfort de basses, posés à la fois sur la sortie générale et sur la
+ * piste Bluetooth → son presque coupé (05/12) : le traitement est donc bien appliqué, mais cette combinaison
+ * écrase le son. 2e essai (0.20.36) : un seul traitement doux (+6 dB dans les basses) à la fois, pour savoir
+ * lequel marche proprement :
+ *  1 = égaliseur Android sur la piste Bluetooth ;
+ *  2 = traitement dynamique (égaliseur précis + limiteur) sur la piste Bluetooth ;
+ *  3 = égaliseur Android sur la sortie générale.
  * Chaque tentative est notée au journal (accepté / refusé et pourquoi).
  */
 object SoundFx {
-    private var eq0: Equalizer? = null
-    private var bb0: BassBoost? = null
-    private var eqBt: Equalizer? = null
-    private var bbBt: BassBoost? = null
-    private var btSession = -1
+    private var fx: AudioEffect? = null
+    private var fxSession = -1
+    private var fxMode = 0
     @Volatile private var checking = false
 
-    fun enabled(c: Context) = c.getSharedPreferences("koackpit", Context.MODE_PRIVATE).getBoolean("soundTest", false)
-    fun setEnabled(c: Context, on: Boolean) {
-        c.getSharedPreferences("koackpit", Context.MODE_PRIVATE).edit().putBoolean("soundTest", on).apply()
-        WakeLog.add(c, "Test son : ${if (on) "activé" else "désactivé"}")
-        if (on) apply(c) else release(c)
+    private fun prefs(c: Context) = c.getSharedPreferences("koackpit", Context.MODE_PRIVATE)
+    fun mode(c: Context) = prefs(c).getInt("soundTestMode", 0)
+    fun setMode(c: Context, m: Int) {
+        prefs(c).edit().putInt("soundTestMode", m).putBoolean("soundTest", false).apply()
+        WakeLog.add(c, "Test son : essai ${if (m == 0) "désactivé" else "n°$m"}")
+        release()
+        if (m != 0) apply(c)
     }
 
-    /** Renfort de basses maximal : basses au plus haut, bas-médiums à moitié, le reste à plat. */
-    private fun strongBass(eq: Equalizer) {
-        val (min, max) = eq.bandLevelRange.let { it[0] to it[1] }
+    private fun mildEq(eq: Equalizer) {
+        val (min, max) = eq.bandLevelRange.let { it[0].toInt() to it[1].toInt() }
         for (b in 0 until eq.numberOfBands) {
             val hz = eq.getCenterFreq(b.toShort()) / 1000
-            val level = when { hz < 150 -> max.toInt(); hz < 400 -> max / 2; else -> 0 }.coerceIn(min.toInt(), max.toInt())
-            eq.setBandLevel(b.toShort(), level.toShort())
+            val mb = when { hz < 150 -> 600; hz < 400 -> 300; else -> 0 }.coerceIn(min, max)   // millibels : +6 / +3 dB
+            eq.setBandLevel(b.toShort(), mb.toShort())
         }
         eq.enabled = true
     }
 
-    private fun make(c: Context, session: Int, where: String): Pair<Equalizer?, BassBoost?> {
-        val eq = runCatching { Equalizer(1000, session).also { strongBass(it) } }
-            .onSuccess { WakeLog.add(c, "Test son : égaliseur sur $where accepté (${it.numberOfBands} bandes)") }
-            .onFailure { WakeLog.add(c, "Test son : égaliseur sur $where refusé (${it.javaClass.simpleName} ${it.message.orEmpty()})") }
-            .getOrNull()
-        val bb = runCatching { BassBoost(1000, session).also { b -> if (b.strengthSupported) b.setStrength(1000); b.enabled = true } }
-            .onSuccess { WakeLog.add(c, "Test son : renfort de basses sur $where accepté") }
-            .onFailure { WakeLog.add(c, "Test son : renfort de basses sur $where refusé (${it.javaClass.simpleName} ${it.message.orEmpty()})") }
-            .getOrNull()
-        return eq to bb
+    private fun dynamics(session: Int): DynamicsProcessing {
+        val cfg = DynamicsProcessing.Config.Builder(
+            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+            true, 4, false, 0, false, 0, true,
+        ).build()
+        val dp = DynamicsProcessing(0, session, cfg)
+        val bands = listOf(120f to 6f, 400f to 3f, 4000f to 0f, 20000f to 0f)
+        for ((i, b) in bands.withIndex()) dp.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, b.first, b.second))
+        // Limiteur juste sous le maximum : évite la saturation causée par les basses ajoutées
+        dp.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -3f, 0f))
+        dp.enabled = true
+        return dp
     }
 
-    /** Appelé à l'activation et toutes les 10 s par le service tant que l'essai est actif. */
+    private fun make(c: Context, m: Int, session: Int) {
+        val where = if (session == 0) "la sortie générale" else "la piste Bluetooth (session $session)"
+        val what = if (m == 2) "traitement dynamique" else "égaliseur"
+        fx = runCatching<AudioEffect> { if (m == 2) dynamics(session) else Equalizer(1000, session).also { mildEq(it) } }
+            .onSuccess { WakeLog.add(c, "Test son n°$m : $what sur $where accepté") }
+            .onFailure { WakeLog.add(c, "Test son n°$m : $what sur $where refusé (${it.javaClass.simpleName} ${it.message.orEmpty()})") }
+            .getOrNull()
+        fxSession = session; fxMode = m
+    }
+
+    /** À l'activation, puis toutes les 60 s par le service (la piste Bluetooth change à chaque reconnexion). */
     fun apply(c: Context) {
         val app = c.applicationContext
-        if (!enabled(app)) return
-        if (eq0 == null && bb0 == null) make(app, 0, "la sortie générale").let { eq0 = it.first; bb0 = it.second }
+        // Ancien réglage du 1er essai : on ne le réapplique plus
+        if (prefs(app).getBoolean("soundTest", false)) prefs(app).edit().putBoolean("soundTest", false).apply()
+        val m = mode(app)
+        if (m == 0) { release(); return }
+        if (m == 3) { if (fx == null || fxMode != 3) { release(); make(app, 3, 0) }; return }
         if (checking) return
         checking = true
         Thread {
             try {
                 val s = blinkSession(app)
-                if (s > 0 && s != btSession) {
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        runCatching { eqBt?.release(); bbBt?.release() }
-                        make(app, s, "la piste Bluetooth (session $s)").let { eqBt = it.first; bbBt = it.second }
-                        btSession = s
-                    }
-                }
+                if (s > 0 && (s != fxSession || fxMode != m)) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    release(); make(app, m, s)
+                } else if (s <= 0 && fx == null) WakeLog.add(app, "Test son n°$m : piste Bluetooth introuvable (musique arrêtée ?)")
             } finally { checking = false }
         }.start()
     }
@@ -76,12 +90,11 @@ object SoundFx {
         val out = runCatching {
             RootAccess.run(c, "p=\$(pidof blink); dumpsys media.audio_flinger 2>/dev/null | grep -E \"^ +[0-9]+ +yes +\$p \" | head -n 1", 15_000)
         }.getOrDefault("")
-        // Ligne de piste : « 0 yes 7379 57 A … » → la 4e colonne est la session
         return out.trim().split(Regex("\\s+")).getOrNull(3)?.toIntOrNull() ?: -1
     }
 
-    fun release(c: Context) {
-        runCatching { eq0?.release(); bb0?.release(); eqBt?.release(); bbBt?.release() }
-        eq0 = null; bb0 = null; eqBt = null; bbBt = null; btSession = -1
+    fun release() {
+        runCatching { fx?.release() }
+        fx = null; fxSession = -1; fxMode = 0
     }
 }
