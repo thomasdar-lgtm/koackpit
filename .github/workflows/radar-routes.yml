@@ -1,0 +1,15 @@
+name: Radar routes
+on: { push: { branches: [data-radars] } }
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool && pip install osmium
+      - run: curl -sL -o fr.pbf https://download.geofabrik.de/europe/france-latest.osm.pbf && ls -la fr.pbf && osmium fileinfo fr.pbf | grep -i timestamp | head -3
+      - run: python3 tools/radar_routes.py app/src/main/assets/radars.txt boxes.geojson
+      - run: osmium extract -p boxes.geojson -s complete_ways fr.pbf -o zone.pbf && osmium tags-filter zone.pbf w/highway -o hw.pbf && ls -la zone.pbf hw.pbf
+      - run: python3 tools/radar_routes.py app/src/main/assets/radars.txt radar-routes.txt hw.pbf && head -5 radar-routes.txt && wc -l radar-routes.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: radar-routes, path: radar-routes.txt }
