@@ -148,7 +148,7 @@ object Radar {
         val v = shownVma(s)
         alert.value = Alert(s.label, v, left, v != null && kmh != null && kmh > v)
         log("zone de danger : radar n°${s.n}, ${s.label}${s.vma?.let { " $it (liste officielle)" } ?: ""}, affiché ${v ?: "sans vitesse"}, ${s.len.toInt()} m, " +
-            "on roule sur « ${SpeedLimit.currentStreet() ?: "?"} » cap ${loc.bearing.roundToInt()}°, routes du radar : ${near[s.n]?.replace('\n', ' / ') ?: "?"}")
+            "on roule sur « ${SpeedLimit.currentStreet() ?: "?"} » cap ${loc.bearing.roundToInt()}°, routes du radar : ${near[s.n]?.replace("\n", " / ") ?: "?"}")
         beep()
     }
 
