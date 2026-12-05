@@ -30,6 +30,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -60,7 +63,8 @@ fun SettingsContent(
     var section by remember { mutableStateOf(initial) }
     when (section) {
         "theme" -> ThemeScreen(onPalette, onAccent, onTimes, onStyle) { section = null }
-        "autoradio" -> AutoradioScreen(hideCallBar, onHideCallBar, homeOn, onHome, onSlim) { section = null }
+        "autoradio" -> AutoradioScreen(hideCallBar, onHideCallBar, homeOn, onHome, onSlim, { section = "son" }) { section = null }
+        "son" -> SoundScreen { section = "autoradio" }
         else -> Column(Modifier.fillMaxSize()) {
             Header("Réglages", onBack)
             Column(
@@ -294,7 +298,8 @@ private fun MiniPreview(modifier: Modifier) {
 
 @Composable
 private fun AutoradioScreen(
-    hideCallBar: Boolean, onHideCallBar: (Boolean) -> Unit, homeOn: Boolean, onHome: (Boolean) -> Unit, onSlim: () -> Unit, onBack: () -> Unit,
+    hideCallBar: Boolean, onHideCallBar: (Boolean) -> Unit, homeOn: Boolean, onHome: (Boolean) -> Unit, onSlim: () -> Unit,
+    onSound: () -> Unit, onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         Header("Autoradio", onBack)
@@ -311,22 +316,12 @@ private fun AutoradioScreen(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Essai du traitement du son par Android (05/12) : à retirer ou remplacer par l'égaliseur complet
-                SettingsSection("Test son (essai)") {
-                    val ctx = LocalContext.current
-                    var m by remember { mutableStateOf(SoundFx.mode(ctx)) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((v, label) in listOf(0 to "Aucun", 1 to "Essai 1", 2 to "Essai 2", 3 to "Essai 3")) {
-                            val on = m == v
-                            Box(
-                                Modifier.clip(RoundedCornerShape(12.dp))
-                                    .then(if (on) Modifier.accentBg(RoundedCornerShape(12.dp), glow = false) else Modifier.background(Navy))
-                                    .clickable { m = v; SoundFx.setMode(ctx, v) }.padding(horizontal = 14.dp, vertical = 10.dp),
-                            ) { Text(label, color = if (on) OnAccent else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black) }
-                        }
-                    }
-                    Text("1 : basses +6 dB (traitement précis). 2 : aigus +6 dB. 3 : basses +6 dB (égaliseur simple). Compare-les musique en marche.",
-                        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                SettingsSection("Son") {
+                    val t = SoundFx.tone(LocalContext.current)
+                    val name = SoundFx.presets.firstOrNull { it.second.copy(loud = t.loud) == t }?.first ?: "Perso"
+                    Text("$name · basses ${db(t.bass)}, médiums ${db(t.mid)}, aigus ${db(t.treble)}", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    SettingButton("Régler le son ›", onSound)
                 }
                 SettingsSection("Applis de l'autoradio") {
                     Text("Couper les applis d'origine inutiles (radio, DVD…) pour un autoradio plus léger.", color = Muted, fontSize = 12.sp)
@@ -334,6 +329,98 @@ private fun AutoradioScreen(
                     SettingButton("Alléger l'autoradio", onSlim)
                 }
             }
+        }
+    }
+}
+
+private fun db(v: Int) = if (v > 0) "+$v dB" else "$v dB"
+
+// ---------- Écran Son ----------
+
+/**
+ * Réglage du son par Android (sortie générale), d'après l'essai 1 validé le 05/12 : basses / médiums / aigus
+ * de −6 à +6 dB, préréglages, renfort des basses à faible volume. Limiteur toujours actif (pas de saturation).
+ */
+@Composable
+private fun SoundScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var t by remember { mutableStateOf(SoundFx.tone(ctx)) }
+    fun set(n: SoundFx.Tone) { if (n != t) { t = n; SoundFx.setTone(ctx, n) } }
+    Column(Modifier.fillMaxSize()) {
+        Header("Son", onBack)
+        Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsSection("Préréglages") {
+                    val cur = SoundFx.presets.firstOrNull { it.second.copy(loud = t.loud) == t }?.first ?: "Perso"
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (name in SoundFx.presets.map { it.first } + "Perso") {
+                            val on = cur == name
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                    .then(if (on) Modifier.accentBg(RoundedCornerShape(12.dp), glow = false) else Modifier.background(Navy))
+                                    .clickable(enabled = name != "Perso") { SoundFx.presets.first { it.first == name }.second.let { set(it.copy(loud = t.loud)) } }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(name, color = if (on) OnAccent else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black) }
+                        }
+                    }
+                    Text("Basses : le réglage validé à l'essai 1. Voix : plus clair pour les podcasts et le guidage.",
+                        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+                SettingsSection("Basses à faible volume") {
+                    TwoChoice("Renforcées", "Normales", t.loud) { set(t.copy(loud = it)) }
+                    Text("Garde un son plein quand tu écoutes bas.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsSection("Égaliseur") {
+                    ToneSlider("Basses", t.bass) { set(t.copy(bass = it)) }
+                    ToneSlider("Médiums", t.mid) { set(t.copy(mid = it)) }
+                    ToneSlider("Aigus", t.treble) { set(t.copy(treble = it)) }
+                    Text("Limiteur toujours actif : jamais de saturation.",
+                        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Curseur −6 … +6 dB par pas de 1 : on touche ou on glisse sur la barre. */
+@Composable
+private fun ToneSlider(label: String, value: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.padding(bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(db(value), color = AccentText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier.fillMaxWidth().height(34.dp)
+                .pointerInput(Unit) {
+                    fun pick(x: Float): Int { val rr = 11.dp.toPx(); return ((((x - rr) / (size.width - 2 * rr)).coerceIn(0f, 1f) * 12f) - 6f).let { kotlin.math.round(it).toInt() } }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(); onChange(pick(down.position.x))
+                        do {
+                            val e = awaitPointerEvent(); e.changes.forEach { c -> onChange(pick(c.position.x)); c.consume() }
+                        } while (e.changes.any { it.pressed })
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            val w = maxWidth
+            val r = 11.dp                                   // rayon du curseur : la barre va d'un centre à l'autre
+            val track = w - r * 2
+            fun x(v: Int) = r + track * ((v + 6) / 12f)
+            // Repères discrets à chaque dB, un peu plus marqué au zéro
+            for (v in -6..6) Box(Modifier.padding(start = x(v) - 1.dp).width(2.dp).height(if (v == 0) 14.dp else 6.dp)
+                .clip(RoundedCornerShape(1.dp)).background(Muted.copy(alpha = if (v == 0) 0.8f else 0.35f)))
+            Box(Modifier.padding(start = r).width(track).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Muted.copy(alpha = 0.3f)))
+            // Partie colorée depuis le zéro jusqu'à la valeur
+            val lo = minOf(0, value); val hi = maxOf(0, value)
+            Box(Modifier.padding(start = x(lo)).width(x(hi) - x(lo)).height(4.dp)
+                .clip(RoundedCornerShape(2.dp)).accentBg(RoundedCornerShape(2.dp), glow = false))
+            Box(Modifier.padding(start = x(value) - r).size(r * 2).clip(CircleShape).background(Ink).padding(3.dp)
+                .clip(CircleShape).accentBg(CircleShape, glow = false))
         }
     }
 }

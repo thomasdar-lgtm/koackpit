@@ -1,80 +1,106 @@
 package com.koala.koackpit
 
 import android.content.Context
-import android.media.audiofx.AudioEffect
+import android.database.ContentObserver
+import android.media.AudioManager
 import android.media.audiofx.DynamicsProcessing
-import android.media.audiofx.Equalizer
+import android.os.Handler
+import android.os.Looper
 
 /**
- * ESSAI du traitement du son par Android.
- * 1er essai (0.20.33) : égaliseur +15 dB + renfort de basses, à deux endroits → son presque coupé.
- * 2e essai (0.20.36) : seul l'égaliseur sur la sortie générale (n°3) a pris effet, son « plus lourd, étouffé » ;
- * les n°1 et 2 n'ont jamais trouvé la piste Bluetooth (05/12) : ils n'ont rien fait.
- * 3e essai (0.20.38), tout sur la sortie générale, qui marche :
- *  1 = traitement dynamique (égaliseur précis + limiteur), basses +6 dB ;
- *  2 = égaliseur Android, aigus +6 dB (contrôle : le son doit devenir plus clair, pas plus étouffé) ;
- *  3 = égaliseur Android, basses +6 dB (comme avant).
- * Chaque tentative est notée au journal (accepté / refusé et pourquoi).
+ * Réglage du son par Android, sur la sortie générale de l'autoradio (là où arrive la musique Bluetooth).
+ * Historique des essais (05/12) : l'égaliseur simple rendait le son « étouffé » ; le traitement dynamique avec
+ * limiteur (essai 1, basses +6 dB) a été validé. Les aigus +6 dB (essai 2) étaient désagréables : les tweeters
+ * d'origine sont de mauvaise qualité, d'où les aigus adoucis par défaut.
+ * Écran « Son » : basses / médiums / aigus de −6 à +6 dB, préréglages, renfort des basses à faible volume.
+ * Limiteur toujours actif juste sous le maximum : pas de saturation.
  */
 object SoundFx {
-    private var fx: AudioEffect? = null
-    private var fxSession = -1
-    private var fxMode = 0
+    /** Réglage du son : basses, médiums, aigus en dB, renfort des basses à faible volume. */
+    data class Tone(val bass: Int, val mid: Int, val treble: Int, val loud: Boolean)
+    val presets = listOf(
+        "Neutre" to Tone(0, 0, 0, false),
+        "Basses" to Tone(6, 0, -2, true),      // l'essai 1 validé le 05/12, aigus adoucis (tweeters d'origine)
+        "Voix" to Tone(-2, 3, 0, false),
+    )
 
     private fun prefs(c: Context) = c.getSharedPreferences("koackpit", Context.MODE_PRIVATE)
-    fun mode(c: Context) = prefs(c).getInt("soundTestMode", 0)
-    fun setMode(c: Context, m: Int) {
-        prefs(c).edit().putInt("soundTestMode", m).putBoolean("soundTest", false).apply()
-        WakeLog.add(c, "Test son : essai ${if (m == 0) "désactivé" else "n°$m"}")
-        release()
-        if (m != 0) apply(c)
+    fun tone(c: Context) = prefs(c).run { Tone(getInt("sonB", 6), getInt("sonM", 0), getInt("sonA", -2), getBoolean("sonL", true)) }
+    fun setTone(c: Context, t: Tone) {
+        prefs(c).edit().putInt("sonB", t.bass).putInt("sonM", t.mid).putInt("sonA", t.treble).putBoolean("sonL", t.loud).apply()
+        apply(c)
     }
 
-    private fun mildEq(eq: Equalizer, treble: Boolean) {
-        val (min, max) = eq.bandLevelRange.let { it[0].toInt() to it[1].toInt() }
-        for (b in 0 until eq.numberOfBands) {
-            val hz = eq.getCenterFreq(b.toShort()) / 1000
-            val mb = if (treble) when { hz > 6000 -> 600; hz > 2500 -> 400; else -> 0 }
-                     else when { hz < 150 -> 600; hz < 400 -> 300; else -> 0 }   // millibels : +6 / +3 dB
-            eq.setBandLevel(b.toShort(), mb.coerceIn(min, max).toShort())
-        }
-        eq.enabled = true
+    private var dp: DynamicsProcessing? = null
+    private var applied: Pair<Tone, Float>? = null
+    private var logged = false
+    private var observing = false
+
+    // Bandes de l'égaliseur (fréquence haute de chaque bande, Hz) et part de chaque curseur
+    private val cut = floatArrayOf(150f, 400f, 2500f, 6000f, 20000f)
+
+    private fun gains(t: Tone, extraBass: Float) = floatArrayOf(
+        t.bass + extraBass, t.bass / 2f + extraBass / 2f, t.mid.toFloat(), t.treble / 2f, t.treble.toFloat(),
+    )
+
+    /** Renfort à faible volume : jusqu'à +4 dB de basses sous 40 % du volume, rien au-dessus. */
+    private fun loudBoost(c: Context, t: Tone): Float {
+        if (!t.loud) return 0f
+        val am = c.getSystemService(AudioManager::class.java) ?: return 0f
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val r = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+        return if (r >= 0.4f) 0f else ((0.4f - r) / 0.4f * 4f).let { Math.round(it * 2) / 2f }
     }
 
-    private fun dynamics(session: Int): DynamicsProcessing {
+    private fun build(): DynamicsProcessing {
         val cfg = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-            true, 4, false, 0, false, 0, true,
+            true, cut.size, false, 0, false, 0, true,
         ).build()
-        val dp = DynamicsProcessing(0, session, cfg)
-        val bands = listOf(120f to 6f, 400f to 3f, 4000f to 0f, 20000f to 0f)
-        for ((i, b) in bands.withIndex()) dp.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, b.first, b.second))
+        val d = DynamicsProcessing(0, 0, cfg)
         // Limiteur juste sous le maximum : évite la saturation causée par les basses ajoutées
-        dp.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -3f, 0f))
-        dp.enabled = true
-        return dp
+        d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -3f, 0f))
+        return d
     }
 
-    private fun make(c: Context, m: Int, session: Int) {
-        val what = when (m) { 1 -> "traitement dynamique (basses)"; 2 -> "égaliseur (aigus)"; else -> "égaliseur (basses)" }
-        fx = runCatching<AudioEffect> { if (m == 1) dynamics(session) else Equalizer(1000, session).also { mildEq(it, m == 2) } }
-            .onSuccess { WakeLog.add(c, "Test son n°$m : $what sur la sortie générale accepté") }
-            .onFailure { WakeLog.add(c, "Test son n°$m : $what refusé (${it.javaClass.simpleName} ${it.message.orEmpty()})") }
-            .getOrNull()
-        fxSession = session; fxMode = m
-    }
-
-    /** À l'activation, puis toutes les 60 s par le service (recréé s'il a disparu). */
-    fun apply(c: Context) {
+    /** Applique le réglage (à l'ouverture, à chaque changement, au changement de volume, et toutes les 60 s). */
+    @Synchronized fun apply(c: Context) {
         val app = c.applicationContext
-        if (prefs(app).getBoolean("soundTest", false)) prefs(app).edit().putBoolean("soundTest", false).apply()
-        val m = mode(app)
-        if (m == 0) { release(); return }
-        if (fx == null || fxMode != m) { release(); make(app, m, 0) }
+        watchVolume(app)
+        val t = tone(app)
+        val extra = loudBoost(app, t)
+        if (dp == null) {
+            dp = runCatching { build() }
+                .onFailure { if (!logged) { logged = true; WakeLog.add(app, "Son : réglage refusé par Android (${it.javaClass.simpleName} ${it.message.orEmpty()})") } }
+                .getOrNull() ?: return
+            applied = null
+        }
+        if (applied == t to extra) return
+        val d = dp ?: return
+        runCatching {
+            val g = gains(t, extra)
+            for (i in cut.indices) d.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cut[i], g[i]))
+            d.enabled = true
+            applied = t to extra
+        }.onFailure { WakeLog.add(app, "Son : réglage non appliqué (${it.javaClass.simpleName})"); release(); return }
+        WakeLog.add(app, "Son : basses ${t.bass}, médiums ${t.mid}, aigus ${t.treble} dB" +
+            if (extra > 0f) " (+$extra dB de basses, volume bas)" else "")
     }
 
-    fun release() {
-        runCatching { fx?.release() }
-        fx = null; fxSession = -1; fxMode = 0
+    /** Volume changé : le renfort des basses à faible volume suit tout de suite. */
+    private fun watchVolume(app: Context) {
+        if (observing) return
+        observing = true
+        runCatching {
+            app.contentResolver.registerContentObserver(android.provider.Settings.System.CONTENT_URI, true,
+                object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) { runCatching { apply(app) } }
+                })
+        }
+    }
+
+    @Synchronized fun release() {
+        runCatching { dp?.release() }
+        dp = null; applied = null
     }
 }
