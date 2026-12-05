@@ -82,7 +82,7 @@ object Radar {
             val p = line.split(';')
             if (p.size < 4) null else Spot(i, p[0], p[1].toIntOrNull(), p[2].toDouble(), p[3].toDouble())
         }
-        spots = l; cur = null; done.clear(); near.clear()
+        spots = l; cur = null; done.clear(); near.clear(); radarLimit.clear()
         return l.size
     }
 
