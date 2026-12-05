@@ -311,6 +311,14 @@ private fun AutoradioScreen(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Essai du traitement du son par Android (05/12) : à retirer ou remplacer par l'égaliseur complet
+                SettingsSection("Test son (essai)") {
+                    val ctx = LocalContext.current
+                    var on by remember { mutableStateOf(SoundFx.enabled(ctx)) }
+                    TwoChoice("Activé", "Désactivé", on) { on = it; SoundFx.setEnabled(ctx, it) }
+                    Text("Ajoute un gros renfort de basses, pour vérifier que l'autoradio accepte le traitement du son. Baisse le volume avant.",
+                        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
                 SettingsSection("Applis de l'autoradio") {
                     Text("Couper les applis d'origine inutiles (radio, DVD…) pour un autoradio plus léger.", color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))

@@ -246,6 +246,14 @@ class WakeService : Service() {
         }
     }
 
+    /** Test son (essai du 05/12) : renfort de basses reposé sur la piste Bluetooth si elle a changé. */
+    private val soundWatch = object : Runnable {
+        override fun run() {
+            if ((getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) runCatching { SoundFx.apply(this@WakeService) }
+            main.postDelayed(this, 60_000)
+        }
+    }
+
     private val updWatch = object : Runnable {
         override fun run() {
             val awake = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
@@ -339,6 +347,7 @@ class WakeService : Service() {
         main.postDelayed(updWatch, 60_000)
         main.post(overlayTick)
         main.postDelayed(weatherWatch, 3_000)
+        main.postDelayed(soundWatch, 30_000)
         SpeedLimit.start(this)
         main.postDelayed(sourceWatch, 4000)
         // Données de la voiture (vitesse…) lues sur le bus CAN
@@ -581,6 +590,7 @@ class WakeService : Service() {
         main.removeCallbacks(updWatch)
         main.removeCallbacks(overlayTick)
         main.removeCallbacks(weatherWatch)
+        main.removeCallbacks(soundWatch)
         SpeedLimit.stop()
         UpdateOverlay.hide(this)
         CallOverlay.hide(this)

@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Adresse du téléphone (passerelle du partage de connexion) pour l'appli compagnon -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
