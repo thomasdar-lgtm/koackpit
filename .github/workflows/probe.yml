@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          Q='[out:json][timeout:20];way(around:35,43.60,-1.45)[highway~"^(trunk|primary|secondary)$"];out tags geom;'
+          Q='[out:json][timeout:20];way(around:35,43.60,-1.45)[highway~"^(trunk|primary|secondary)$"];out tags geom;'; Q2='[out:json];node(1);out;'
           for u in https://overpass.kumi.systems/api/interpreter https://overpass-api.de/api/interpreter http://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://maps.mail.ru/osm/tools/overpass/api/interpreter; do
-            echo "== $u"; curl -s -m 30 -A "Koackpit/0.20.39" -w "\nHTTP %{http_code}\n" --data-urlencode "data=$Q" "$u" | head -c 400; echo
-          done
+            echo "== $u"; curl -s -m 30 -A "Koackpit/0.20.39" -w "\nHTTP %{http_code}\n" --data-urlencode "data=$Q" "$u" | grep -iE "error|remark|strong|HTTP|elements" | head -5; echo
+          done; for u in https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do echo "== simple $u"; curl -s -m 30 --data-urlencode "data=$Q2" "$u" | head -c 300; echo; done
