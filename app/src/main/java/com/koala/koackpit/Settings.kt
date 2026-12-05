@@ -325,7 +325,7 @@ private fun AutoradioScreen(
                             ) { Text(label, color = if (on) OnAccent else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black) }
                         }
                     }
-                    Text("Chaque essai ajoute +6 dB dans les basses d'une façon différente. Compare-les musique en marche.",
+                    Text("1 : basses +6 dB (traitement précis). 2 : aigus +6 dB. 3 : basses +6 dB (égaliseur simple). Compare-les musique en marche.",
                         color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 SettingsSection("Applis de l'autoradio") {
