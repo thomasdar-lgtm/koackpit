@@ -130,4 +130,26 @@ class ScreenshotsRadarCheck {
         assertTrue("D824 : 110 affiché ($shown)", shown == 110)
         assertTrue("zone 50 : 50 affiché ($v50)", v50 == 50)
     }
+
+    /** 05/12 : D824 vers l'est, HERE dit « Route de l'Océan », OpenStreetMap « D824 » (routes calculées à l'avance). */
+    @Test
+    fun d824_noms_differents() {
+        val lines = listOf("ETD;90;43.721155;-1.122370", "ETD;80;43.740074;-1.035058")
+        Radar.testRoads = mapOf(0 to "d824|1|247|7|110\nroutedardy|0|246|10|",
+            1 to "chemindumandillot|0|300|17|50\nd824|1|121|4|110\nd824|1|301|13|110")
+        Radar.testStreet = "Route de l'Océan"
+        Radar.loadFrom(lines)
+        val a = summary("D824 vers l'est, radar 90 (chaussée d'en face)", drive(43.721155, -1.122370, 67f, 117, 2500, 1500))
+        Radar.loadFrom(lines)
+        val b0 = drive(43.740074, -1.035058, 121f, 110, 2500, 1500)
+        val b = summary("D824 vers l'est, radar 80 (notre chaussée)", b0)
+        val shown = b0.firstOrNull { it.second != null }?.second?.vma
+        out.append("Vitesse affichée radar 80 : $shown\n")
+        java.io.File("build/screens").mkdirs()
+        java.io.File("build/screens/radar-d824-noms.txt").writeText(out.toString())
+        Radar.testRoads = null; Radar.testStreet = null
+        assertTrue("radar d'en face : pas d'alerte", a.first == null)
+        assertTrue("radar de notre chaussée : alerte", b.first != null)
+        assertTrue("110 affiché ($shown)", shown == 110)
+    }
 }
