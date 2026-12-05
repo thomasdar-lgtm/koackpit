@@ -209,8 +209,15 @@ class MediaBridge : NotificationListenerService() {
                 }
                 if (mode == android.media.AudioManager.MODE_NORMAL && tries < 6) {
                     tries++
-                    RadioWatch.add("Lecture : ${first.packageName} en ${stateName(st)} → relance n°$tries")
-                    runCatching { first.transportControls.play() }
+                    // 1.16 : le 05/12 à 19:27, Deezer a ignoré 13 « lecture » venant de Koackpit (mode normal).
+                    // Probable cause : une appli en arrière-plan ne peut pas redémarrer Deezer par sa commande,
+                    // alors qu'un bouton lecture (casque, autoradio) le peut. On envoie donc la touche « lecture »
+                    // (jamais lecture/pause : elle ne peut pas remettre en pause).
+                    RadioWatch.add("Lecture : ${first.packageName} en ${stateName(st)} → touche lecture n°$tries")
+                    runCatching {
+                        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+                        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+                    }.onFailure { RadioWatch.add("Lecture : touche refusée (${it.javaClass.simpleName})") }
                 }
                 loop()
             }, 1500)

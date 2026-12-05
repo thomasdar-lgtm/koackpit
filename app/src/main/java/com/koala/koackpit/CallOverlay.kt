@@ -62,12 +62,19 @@ object CallOverlay {
                 // vocal : la musique ne repartait pas, 05/12). Puis vérification : jusqu'à 2 nouveaux essais.
                 val pkg = pausedPkg
                 val h = android.os.Handler(android.os.Looper.getMainLooper())
-                for ((i, d) in listOf(1500L, 4500L, 8000L).withIndex()) h.postDelayed({
-                    if (i == 0 || !PhoneLink.playing.value) {
-                        PhoneLink.command("play", pkg = pkg)
-                        WakeLog.add(app, "Vocal terminé : relance de la musique (essai ${i + 1}, $pkg)")
-                    }
-                }, d)
+                // 1) le téléphone relance Deezer (il attend la fin du mode vocal, puis touche « lecture ») ;
+                // 2) 12 s après (le téléphone a fini ses essais), si la musique n'a toujours pas repris : le bouton lecture/pause Bluetooth de
+                //    l'autoradio, celui qui marche à la main. Une seule fois : c'est une bascule.
+                h.postDelayed({
+                    PhoneLink.command("play", pkg = pkg, tries = 3)
+                    WakeLog.add(app, "Vocal terminé : relance de la musique par le téléphone ($pkg)")
+                }, 1500)
+                h.postDelayed({
+                    if (!PhoneLink.playing.value && !vocal) {
+                        WakeLog.add(app, "Vocal terminé : musique toujours arrêtée → bouton lecture Bluetooth de l'autoradio")
+                        CarLink.playPause()
+                    } else WakeLog.add(app, "Vocal terminé : musique repartie (${if (vocal) "nouveau vocal" else "lecture"})")
+                }, 14000)
             }
         }
         if (hfp in 0..6) lastHfp = hfp
