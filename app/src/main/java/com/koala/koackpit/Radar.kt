@@ -147,7 +147,8 @@ object Radar {
         val left = (s.len - walked).toInt()
         val v = shownVma(s)
         alert.value = Alert(s.label, v, left, v != null && kmh != null && kmh > v)
-        log("zone de danger : ${s.label}${s.vma?.let { " $it (liste officielle)" } ?: ""}, affiché ${v ?: "sans vitesse"}, ${s.len.toInt()} m")
+        log("zone de danger : radar n°${s.n}, ${s.label}${s.vma?.let { " $it (liste officielle)" } ?: ""}, affiché ${v ?: "sans vitesse"}, ${s.len.toInt()} m, " +
+            "on roule sur « ${SpeedLimit.currentStreet() ?: "?"} » cap ${loc.bearing.roundToInt()}°, routes du radar : ${near[s.n]?.replace('\n', ' / ') ?: "?"}")
         beep()
     }
 
@@ -192,6 +193,7 @@ object Radar {
         testRoads?.let { t -> return t[s.n]?.lines()?.mapNotNull(Road::parse) ?: emptyList() }
         val p = ctx.getSharedPreferences("radar-routes", Context.MODE_PRIVATE)
         val raw = near[s.n] ?: p.getString("q${s.n}", null)?.also { near[s.n] = it }
+            ?: bundled(ctx)[s.n]?.also { near[s.n] = it }
         if (raw != null) return if (raw == "?") emptyList() else raw.lines().mapNotNull(Road::parse)
         val now = SystemClock.elapsedRealtime()
         if (asking == s.n && now - asked < 25_000) return null
@@ -204,10 +206,23 @@ object Radar {
                 val txt = r.joinToString("\n") { it.line() }
                 near[s.n] = txt
                 p.edit().putString("q${s.n}", txt).apply()
-            } else near[s.n] = "?"
+            } else { near[s.n] = "?"; log("radar n°${s.n} : routes inconnues (serveurs OpenStreetMap injoignables) → alerte par prudence") }
             asking = -1
         }.start()
         return null
+    }
+
+    /**
+     * Routes autour de chaque radar, calculées à l'avance depuis un extrait OpenStreetMap (assets/radar-routes.txt).
+     * Le 05/12, tous les serveurs OpenStreetMap en ligne étaient en panne : Koackpit ne connaissait pas les routes
+     * des radars et alertait par prudence (radar de la chaussée d'en face, Route de l'Océan, et vitesse 90 de la liste).
+     */
+    @Volatile private var bundledMap: Map<Int, String>? = null
+    private fun bundled(ctx: Context): Map<Int, String> = bundledMap ?: synchronized(this) {
+        bundledMap ?: runCatching {
+            ctx.assets.open("radar-routes.txt").bufferedReader().readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+                .associate { l -> l.substringBefore('\t').toInt() to l.substringAfter('\t').replace('~', '\n') }
+        }.getOrElse { log("routes des radars illisibles (${it.javaClass.simpleName})"); emptyMap() }.also { bundledMap = it }
     }
 
     private class Road(val names: String, val oneway: Boolean, val cap: Int, val d: Int, val limit: Int? = null) {
