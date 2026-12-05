@@ -152,4 +152,21 @@ class ScreenshotsRadarCheck {
         assertTrue("radar de notre chaussée : alerte", b.first != null)
         assertTrue("110 affiché ($shown)", shown == 110)
     }
+
+    /** 05/12 19:23 : route à 50 qui croise la D824 (cap 34°), nom de notre route inconnu. */
+    @Test
+    fun d824_nom_inconnu_route_qui_croise() {
+        val lines = listOf("ETD;80;43.740074;-1.035058")
+        Radar.testRoads = mapOf(0 to "chemindumandillot|0|300|17|50\nd824|1|121|4|110\nd824|1|301|13|110")
+        Radar.testStreet = ""
+        Radar.loadFrom(lines)
+        val a = summary("Route à 50 qui croise (cap 34°, nom inconnu)", drive(43.740074, -1.035058, 34f, 50, 2500, 1500))
+        Radar.loadFrom(lines)
+        val b = summary("D824 vers l'est (cap 121°, nom inconnu)", drive(43.740074, -1.035058, 121f, 110, 2500, 1500))
+        java.io.File("build/screens").mkdirs()
+        java.io.File("build/screens/radar-nom-inconnu.txt").writeText(out.toString())
+        Radar.testRoads = null; Radar.testStreet = null
+        assertTrue("route qui croise : pas d'alerte", a.first == null)
+        assertTrue("D824 : alerte", b.first != null)
+    }
 }
