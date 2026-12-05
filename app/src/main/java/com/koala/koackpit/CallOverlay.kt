@@ -29,7 +29,7 @@ object CallOverlay {
     private var talkingSince = 0L
     private var lastHfp = -1
     /** Vocal ou assistant : passage direct de « connecté » à « en appel », sans sonnerie ni numérotation (journal du 17/11). */
-    private var vocal = false
+    @Volatile private var vocal = false
     private var pausedForVocal = false
     private var pausedPkg = ""
     private var duration: TextView? = null
@@ -49,7 +49,8 @@ object CallOverlay {
             // l'entendait par les haut-parleurs, ce qui couvrait la voix (02/12). Pause le temps du vocal.
             if (PhoneLink.playing.value) {
                 pausedPkg = PhoneLink.appPkg
-                PhoneLink.command("pause", pkg = pausedPkg); pausedForVocal = true
+                // Jusqu'à 5 essais : la liaison avec le téléphone peut couper au moment où l'appel s'ouvre (05/12)
+                PhoneLink.command("pause", pkg = pausedPkg, tries = 5) { vocal }; pausedForVocal = true
                 WakeLog.add(app, "Vocal : musique mise en pause ($pausedPkg)")
             }
         }

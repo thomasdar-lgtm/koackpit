@@ -56,12 +56,32 @@ object PhoneLink {
     /** Appli de musique du téléphone (nom technique), d'après le dernier état reçu. */
     @Volatile var appPkg: String = ""
 
-    fun command(a: String, ms: Long = 0, pkg: String? = null) {
-        val gw = gateway() ?: return
+    /**
+     * Commande de lecture au téléphone. Le journal dit maintenant si le téléphone l'a reçue : le 05/12 à 19:14,
+     * la pause du vocal était notée « envoyée » alors que le téléphone ne l'a jamais reçue (liaison coupée
+     * 2 s au moment où l'appel s'ouvre). [tries] : nouveaux essais espacés si le téléphone ne répond pas.
+     */
+    fun command(a: String, ms: Long = 0, pkg: String? = null, tries: Int = 1, still: () -> Boolean = { true }) {
         fastUntil = android.os.SystemClock.elapsedRealtime() + 4000
         Thread {
-            get("http://$gw:$PORT/cmd?a=$a&ms=$ms" + (pkg?.takeIf { it.isNotBlank() }?.let { "&pkg=$it" } ?: ""))
-            app?.let { WakeLog.add(it, "Commande lecture envoyée au téléphone : $a" + if (a == "seek") " ${ms / 1000} s" else "") }
+            val what = a + if (a == "seek") " ${ms / 1000} s" else ""
+            for (i in 1..tries) {
+                if (i > 1 && !still()) { app?.let { WakeLog.add(it, "Commande $what abandonnée (plus utile)") }; return@Thread }
+                val gw = gateway()
+                val err = if (gw == null) "pas de Wi-Fi" else runCatching {
+                    (URL("http://$gw:$PORT/cmd?a=$a&ms=$ms" + (pkg?.takeIf { it.isNotBlank() }?.let { "&pkg=$it" } ?: ""))
+                        .openConnection() as HttpURLConnection).run {
+                        connectTimeout = 2000; readTimeout = 3000; useCaches = false
+                        try { if (responseCode == 200) { inputStream.readBytes(); null } else "réponse $responseCode" } finally { disconnect() }
+                    }
+                }.getOrElse { "${it.javaClass.simpleName}" }
+                if (err == null) {
+                    app?.let { WakeLog.add(it, "Commande lecture reçue par le téléphone : $what" + if (i > 1) " (essai $i)" else "") }
+                    return@Thread
+                }
+                app?.let { WakeLog.add(it, "Commande lecture NON reçue par le téléphone : $what ($err, essai $i/$tries)") }
+                if (i < tries) Thread.sleep(1500)
+            }
         }.start()
         // Pas de position supposée : la barre suit ce que le téléphone renvoie (si Deezer refuse, elle ne bouge pas)
     }
