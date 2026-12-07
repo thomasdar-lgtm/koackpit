@@ -45,42 +45,34 @@ object CallOverlay {
         val awake = (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
         if (hfp == 6 && lastHfp == 3) {
             vocal = true
-            // Vocal (micro de la voiture) : la musique continuait par la liaison d'appel, son dégradé, et le micro
-            // l'entendait par les haut-parleurs, ce qui couvrait la voix (02/12). Pause le temps du vocal.
+            // Vocal (micro de la voiture) : la musique continuait par la liaison d'appel et couvrait la voix (02/12).
+            // 0.20.54 : on COUPE LE SON de la musique sur le téléphone au lieu de mettre Deezer en pause. Une fois
+            // en pause, Deezer refusait de repartir puis repartait muet : ~20 s pour retrouver la musique (07/12).
+            // Sans pause (05/12 19:15), elle revenait 1 s après le vocal.
             if (PhoneLink.playing.value) {
                 pausedPkg = PhoneLink.appPkg
-                // Jusqu'à 5 essais : la liaison avec le téléphone peut couper au moment où l'appel s'ouvre (05/12)
-                PhoneLink.command("pause", pkg = pausedPkg, tries = 5) { vocal }; pausedForVocal = true
-                WakeLog.add(app, "Vocal : musique mise en pause ($pausedPkg)")
+                PhoneLink.command("mute", tries = 5) { vocal }; pausedForVocal = true
+                WakeLog.add(app, "Vocal : son de la musique coupé sur le téléphone ($pausedPkg)")
             }
         }
         if (hfp < 4) {
             vocal = false
             if (pausedForVocal) {
                 pausedForVocal = false
-                // Relance visée sur l'appli mise en pause (pas « la session suivie », qui a pu changer pendant le
-                // vocal : la musique ne repartait pas, 05/12). Puis vérification : jusqu'à 2 nouveaux essais.
-                val pkg = pausedPkg
-                val h = android.os.Handler(android.os.Looper.getMainLooper())
-                // 05/12 19:31 : 6 relances du téléphone ignorées par Deezer, puis un appui à la main sur lecture/pause
-                // de l'autoradio (19:31:44) l'a relancé en 1 s. Donc : 1) une commande « lecture » au téléphone (suffit
-                // quand Deezer n'a pas vraiment été mis en pause) ; 2) 6 s après la fin du vocal, si la musique est toujours arrêtée, le bouton lecture/pause Bluetooth
-                // de l'autoradio, comme à la main ; 3) un second appui à 13 s seulement si elle n'a toujours pas repris
-                // (7 s d'écart : l'état de la musique a eu le temps d'arriver, pas de risque de la remettre en pause).
-                h.postDelayed({
-                    PhoneLink.command("play", tries = 3)   // sans appli visée : une seule commande, pas de relances du téléphone
-                    WakeLog.add(app, "Vocal terminé : relance de la musique par le téléphone ($pkg)")
-                }, 1500)
-                for ((i, d) in listOf(6000L, 13_000L).withIndex()) h.postDelayed({
+                PhoneLink.command("unmute", tries = 5)
+                WakeLog.add(app, "Vocal terminé : son de la musique rendu")
+                // Filet : si Deezer s'est arrêté de lui-même pendant le vocal et n'a pas repris 4 s après,
+                // un appui sur le bouton lecture/pause Bluetooth de l'autoradio (celui qui marche à la main).
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                     when {
-                        vocal -> WakeLog.add(app, "Vocal terminé : nouveau vocal en cours, pas de relance")
-                        PhoneLink.playing.value -> if (i == 0) WakeLog.add(app, "Vocal terminé : musique repartie")
+                        vocal -> {}
+                        PhoneLink.playing.value -> WakeLog.add(app, "Vocal terminé : musique en lecture")
                         else -> {
-                            WakeLog.add(app, "Vocal terminé : musique toujours arrêtée → bouton lecture Bluetooth de l'autoradio (appui ${i + 1})")
+                            WakeLog.add(app, "Vocal terminé : musique arrêtée → bouton lecture Bluetooth de l'autoradio")
                             CarLink.playPause()
                         }
                     }
-                }, d)
+                }, 4000)
             }
         }
         if (hfp in 0..6) lastHfp = hfp

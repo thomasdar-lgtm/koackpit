@@ -158,7 +158,40 @@ class MediaBridge : NotificationListenerService() {
      * Donc : d'abord la session suivie seule (comme en 1.2) ; si 1 s plus tard la position n'a pas bougé,
      * on essaie les autres sessions de la même appli, une par une.
      */
+    /**
+     * Vocal (1.18) : on COUPE LE SON de la musique du téléphone au lieu de mettre Deezer en pause. Une fois mis en
+     * pause par Koackpit, Deezer refusait de repartir, puis repartait muet (05/12, 07/12) : ~20 s pour retrouver
+     * la musique. Le 05/12 à 19:15, la pause n'était pas arrivée et la musique est revenue 1 s après le vocal.
+     * Ici Deezer n'est jamais arrêté : seul le volume musique est coupé pendant le vocal, puis rendu.
+     * Sécurité : le son est rendu tout seul après 5 min, ou si l'autoradio ne donne plus de nouvelles (30 s).
+     */
+    @Volatile private var mutedAt = 0L
+    private val muteGuard = object : Runnable {
+        override fun run() {
+            if (mutedAt == 0L) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - mutedAt > 300_000 || now - lastVisit > 30_000) unmute("sécurité : ${if (now - mutedAt > 300_000) "5 min" else "autoradio absent"}")
+            else main.postDelayed(this, 5000)
+        }
+    }
+    private fun mute() {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        runCatching { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, 0) }
+            .onSuccess { RadioWatch.add("Vocal : son de la musique coupé (lecture continue)") }
+            .onFailure { RadioWatch.add("Vocal : coupure du son refusée (${it.javaClass.simpleName})") }
+        mutedAt = android.os.SystemClock.elapsedRealtime()
+        main.removeCallbacks(muteGuard); main.postDelayed(muteGuard, 5000)
+    }
+    private fun unmute(why: String) {
+        val am = getSystemService(android.media.AudioManager::class.java)
+        runCatching { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0) }
+        mutedAt = 0L; main.removeCallbacks(muteGuard)
+        RadioWatch.add("Vocal : son de la musique rendu ($why)")
+    }
+
     private fun command(a: String, ms: Long, pkg: String? = null) {
+        if (a == "mute") { main.post { mute() }; return }
+        if (a == "unmute") { main.post { unmute("fin du vocal") }; return }
         // Appli visée (1.12) : après un vocal, la session suivie pouvait avoir changé (appli Claude…) et « lecture »
         // partait vers la mauvaise appli : Deezer restait en pause (05/12). On vise alors l'appli mise en pause.
         val byPkg = pkg?.takeIf { it != current?.packageName }?.let { p ->
