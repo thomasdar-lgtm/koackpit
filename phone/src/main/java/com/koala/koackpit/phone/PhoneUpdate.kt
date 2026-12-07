@@ -89,9 +89,10 @@ object PhoneUpdate {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("maj", "Mises à jour", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.deleteNotificationChannel("maj")
+        nm.createNotificationChannel(android.app.NotificationChannel("maj2", "Mises à jour", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
         val open = PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(7, Notification.Builder(c, "maj")
+        nm.notify(7, Notification.Builder(c, "maj2")
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Koackpit Téléphone ${info.name} disponible")
             .setContentText("Touche pour mettre à jour")

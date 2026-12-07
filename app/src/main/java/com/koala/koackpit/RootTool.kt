@@ -128,6 +128,14 @@ object RootTool {
                 }
                 "OK [$source] " + stacks() + barMsg
             }
+            "power" -> {
+                // Relevé du son de l'autoradio (SilenceWatch) : heure + dernière mesure de puissance de la sortie
+                step = "mesure du son"
+                val p = Runtime.getRuntime().exec(arrayOf("sh", "-c",
+                    "date '+%m-%d %H:%M:%S.000'; dumpsys media.audio_flinger 2>/dev/null | grep -A60 'Signal power history' | grep -E '^ +[0-9]{2}-[0-9]{2} [0-9:.]+:' | tail -n 1"))
+                val out = p.inputStream.bufferedReader().readText(); p.waitFor()
+                "OK|" + out.trim().replace("\n", "|")      // une seule ligne : l'appli lit une ligne
+            }
             "anim" -> {
                 // Vitesse des animations d'Android (ouverture/fermeture/changement de fenêtre). 1 = d'origine.
                 val v = args[1].toFloat().coerceIn(0f, 1f).toString()

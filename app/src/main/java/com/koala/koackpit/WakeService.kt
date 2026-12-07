@@ -268,6 +268,7 @@ class WakeService : Service() {
             runCatching { InboxOverlay.tick(this@WakeService) }
             runCatching { UiPulse.check(this@WakeService, (getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             runCatching { CallOverlay.tick(this@WakeService) }
+            runCatching { SilenceWatch.tick(this@WakeService) }
             runCatching { LinkStatus.tick(this@WakeService) }
             runCatching { DayNight.tick(this@WakeService) }
             main.postDelayed(this, 1000)

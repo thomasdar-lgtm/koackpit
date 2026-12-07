@@ -31,8 +31,8 @@ object Outbox {
         f.delete()
         runCatching {
             val nm = c.getSystemService(android.app.NotificationManager::class.java)
-            nm.createNotificationChannel(android.app.NotificationChannel("envoi", "Envois à l'autoradio", android.app.NotificationManager.IMPORTANCE_DEFAULT))
-            nm.notify(id.hashCode(), android.app.Notification.Builder(c, "envoi")
+            nm.deleteNotificationChannel("envoi"); nm.createNotificationChannel(android.app.NotificationChannel("envoi2", "Envois à l'autoradio", android.app.NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
+            nm.notify(id.hashCode(), android.app.Notification.Builder(c, "envoi2")
                 .setSmallIcon(android.R.drawable.stat_sys_upload_done)
                 .setContentTitle("Reçu par l'autoradio : $name")
                 .setContentText(result.ifBlank { "fichier récupéré" })
@@ -44,8 +44,8 @@ object Outbox {
     /** L'autoradio a commencé à le télécharger (notification mise à jour ensuite par [done]). */
     fun started(c: Context, id: String) = runCatching {
         val nm = c.getSystemService(android.app.NotificationManager::class.java)
-        nm.createNotificationChannel(android.app.NotificationChannel("envoi", "Envois à l'autoradio", android.app.NotificationManager.IMPORTANCE_DEFAULT))
-        nm.notify(id.hashCode(), android.app.Notification.Builder(c, "envoi")
+        nm.deleteNotificationChannel("envoi"); nm.createNotificationChannel(android.app.NotificationChannel("envoi2", "Envois à l'autoradio", android.app.NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
+        nm.notify(id.hashCode(), android.app.Notification.Builder(c, "envoi2")
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setContentTitle("Envoi à l'autoradio : ${id.substringAfter('_')}")
             .setContentText("L'autoradio le récupère…")

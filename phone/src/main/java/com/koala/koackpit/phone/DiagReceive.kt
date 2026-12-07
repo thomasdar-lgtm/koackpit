@@ -73,8 +73,12 @@ object DiagReceive {
         val chooser = Intent.createChooser(share, "Envoyer le diagnostic").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val pi = PendingIntent.getActivity(c, 3, chooser, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val nm = c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("diag", "Diagnostic Koackpit", NotificationManager.IMPORTANCE_HIGH))
-        nm.notify(9, Notification.Builder(c, "diag")
+        // 1.17 : notification SILENCIEUSE. Le 07/12 à 11:45:19, son bip a coupé la musique : 1,4 s après,
+        // plus aucun son ne sortait de l'autoradio (Deezer jouait en silence jusqu'au titre suivant).
+        // Un canal existant ne peut pas changer de son : nouveau canal « diag2 », l'ancien est supprimé.
+        nm.deleteNotificationChannel("diag")
+        nm.createNotificationChannel(android.app.NotificationChannel("diag2", "Diagnostic Koackpit", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
+        nm.notify(9, Notification.Builder(c, "diag2")
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("Diagnostic Koackpit")
             .setContentText("Reçu de l'autoradio (${len / 1_048_576} Mo) — touche pour l'envoyer")

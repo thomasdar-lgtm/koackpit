@@ -50,6 +50,11 @@ object RootWindows {
         return r == "prêt"
     }
 
+    /** Question à l'outil résident seulement (jamais l'accès système en secours : appelée souvent). */
+    fun query(ctx: Context, cmd: String, timeoutMs: Int = 8000): String? = synchronized(lock) {
+        if (ensure(ctx.applicationContext)) ask(cmd, timeoutMs) else null
+    }
+
     /** Exécute une commande de fenêtres (layout, dismiss, stacks). Ne jamais appeler sur le fil principal. */
     fun run(ctx: Context, vararg args: String): String = synchronized(lock) {
         val app = ctx.applicationContext
