@@ -143,11 +143,13 @@ open class Screenshots {
 
     @Test
     fun voiture() = captureRoboImage("build/screens/${p}voiture.png") { Scaled {
+        BatteryWatch.last.value = BatteryWatch.Rest((39 * 3600 + 35 * 60) * 1000L, 12.55f, 12.49f)
         CarScreenContent(carnet, Doors.FL, {}, {}, {}, {}, {}, battery = 14.2f, engineOn = true)
     } }
 
     @Test
     fun voiture_batterie_faible() = captureRoboImage("build/screens/${p}voiture-batterie-faible.png") { Scaled {
+        BatteryWatch.last.value = BatteryWatch.Rest((3 * 24 * 3600 + 2 * 3600) * 1000L, 12.55f, 12.20f)
         CarScreenContent(carnet, 0, {}, {}, {}, {}, {}, battery = 12.2f, engineOn = false)
     } }
 
