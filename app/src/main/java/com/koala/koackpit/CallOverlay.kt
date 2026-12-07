@@ -62,19 +62,25 @@ object CallOverlay {
                 // vocal : la musique ne repartait pas, 05/12). Puis vérification : jusqu'à 2 nouveaux essais.
                 val pkg = pausedPkg
                 val h = android.os.Handler(android.os.Looper.getMainLooper())
-                // 1) le téléphone relance Deezer (il attend la fin du mode vocal, puis touche « lecture ») ;
-                // 2) 12 s après (le téléphone a fini ses essais), si la musique n'a toujours pas repris : le bouton lecture/pause Bluetooth de
-                //    l'autoradio, celui qui marche à la main. Une seule fois : c'est une bascule.
+                // 05/12 19:31 : 6 relances du téléphone ignorées par Deezer, puis un appui à la main sur lecture/pause
+                // de l'autoradio (19:31:44) l'a relancé en 1 s. Donc : 1) une commande « lecture » au téléphone (suffit
+                // quand Deezer n'a pas vraiment été mis en pause) ; 2) 6 s après la fin du vocal, si la musique est toujours arrêtée, le bouton lecture/pause Bluetooth
+                // de l'autoradio, comme à la main ; 3) un second appui à 13 s seulement si elle n'a toujours pas repris
+                // (7 s d'écart : l'état de la musique a eu le temps d'arriver, pas de risque de la remettre en pause).
                 h.postDelayed({
-                    PhoneLink.command("play", pkg = pkg, tries = 3)
+                    PhoneLink.command("play", tries = 3)   // sans appli visée : une seule commande, pas de relances du téléphone
                     WakeLog.add(app, "Vocal terminé : relance de la musique par le téléphone ($pkg)")
                 }, 1500)
-                h.postDelayed({
-                    if (!PhoneLink.playing.value && !vocal) {
-                        WakeLog.add(app, "Vocal terminé : musique toujours arrêtée → bouton lecture Bluetooth de l'autoradio")
-                        CarLink.playPause()
-                    } else WakeLog.add(app, "Vocal terminé : musique repartie (${if (vocal) "nouveau vocal" else "lecture"})")
-                }, 14000)
+                for ((i, d) in listOf(6000L, 13_000L).withIndex()) h.postDelayed({
+                    when {
+                        vocal -> WakeLog.add(app, "Vocal terminé : nouveau vocal en cours, pas de relance")
+                        PhoneLink.playing.value -> if (i == 0) WakeLog.add(app, "Vocal terminé : musique repartie")
+                        else -> {
+                            WakeLog.add(app, "Vocal terminé : musique toujours arrêtée → bouton lecture Bluetooth de l'autoradio (appui ${i + 1})")
+                            CarLink.playPause()
+                        }
+                    }
+                }, d)
             }
         }
         if (hfp in 0..6) lastHfp = hfp
