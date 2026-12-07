@@ -219,6 +219,19 @@ private fun BatteryCard(v: Float?, engineOn: Boolean) {
             Text(label, color = color, fontSize = 14.sp, fontWeight = FontWeight.Black)
             if (v != null) Text(if (engineOn) "  · moteur tournant" else "  · moteur arrêté", color = Muted, fontSize = 12.sp)
         }
+        // Dernier arrêt : ce que la batterie a perdu pendant que la voiture était coupée
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(Unit) { BatteryWatch.load(ctx) }
+        BatteryWatch.last.value?.let { r ->
+            val drop = r.to - r.from
+            val dColor = when { drop <= -0.3f -> Red; drop <= -0.15f -> warn; else -> Muted }
+            Spacer(Modifier.height(6.dp))
+            Text("Dernier arrêt : ${BatteryWatch.duration(r.ms)}", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(
+                String.format(Locale.FRANCE, "%.2f V → %.2f V  (%+.2f V)", r.from, r.to, drop),
+                color = dColor, fontSize = 13.sp, fontWeight = FontWeight.Black,
+            )
+        }
     }
 }
 

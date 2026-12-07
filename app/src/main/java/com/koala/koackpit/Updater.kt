@@ -158,8 +158,15 @@ object Updater {
         upd.status = ""
         upd.progress = 0f
         installScope.launch {
+            val t0 = android.os.SystemClock.elapsedRealtime()
             val d = runCatching { download(app, info.url) { upd.progress = it } }
             upd.progress = null
+            // Durée du téléchargement (07/12 : impression de plus de 2 min pour ~7,7 Mo)
+            d.getOrNull()?.let { f ->
+                val s = (android.os.SystemClock.elapsedRealtime() - t0) / 1000.0
+                WakeLog.add(app, String.format(java.util.Locale.FRANCE, "Mise à jour : %.1f Mo téléchargés en %.0f s (%.0f Ko/s)",
+                    f.length() / 1e6, s, f.length() / 1024.0 / s.coerceAtLeast(0.1)))
+            }
             val f = d.getOrElse { e ->
                 // Message précis pour comprendre l'échec (réseau, certificat, délai…)
                 upd.status = "Échec : ${e.javaClass.simpleName} ${e.message?.take(60) ?: ""}"

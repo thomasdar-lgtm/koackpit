@@ -292,6 +292,7 @@ class WakeService : Service() {
             if (v == 0) CanBus.info.value?.let { inf ->
                 WakeLog.add(c, "Coupure du contact : batterie ${"%.2f".format(inf.battery)} V, ouvrants : ${Doors.label(CanBus.doors.value).ifEmpty { "tout fermé" }}")
             }
+            if (v == 0) BatteryWatch.onAccOff(c) else BatteryWatch.onAccOn(c)
             if (v != 0) Handler(Looper.getMainLooper()).postDelayed({ WakeLog.addWindows(c, "réveil +1 s") }, 1000)
             if (v != 0) bringToFront(c)
             if (v != 0) FrameWatch.afterWake(c)
