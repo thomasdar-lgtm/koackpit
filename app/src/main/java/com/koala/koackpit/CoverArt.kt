@@ -38,9 +38,34 @@ object CoverArt {
     private fun clean(s: String) = s.replace(Regex("\\s*[\\(\\[].*?[\\)\\]]"), "").replace(Regex("\\s+-\\s+.*$"), "")
         .replace(Regex("(?i)\\s+(feat\\.?|ft\\.?)\\s+.*$"), "").trim()
 
-    private fun search(q: String): String? {
-        val js = get("https://api.deezer.com/search?limit=1&q=" + URLEncoder.encode(q, "UTF-8"))?.let { JSONObject(String(it)) } ?: return null
-        return js.optJSONArray("data")?.optJSONObject(0)?.optJSONObject("album")?.optString("cover_big")?.takeIf { it.startsWith("http") }
+    /**
+     * Recherche vérifiée (07/12) : la recherche « artiste + titre » de Deezer a renvoyé pour Cash Cash – Matches
+     * un morceau sans rapport (Redna – « fashion center freestyle »), et on prenait le 1er résultat sans regarder.
+     * Maintenant : 10 résultats, on garde seulement un morceau du bon artiste avec le bon titre, en préférant
+     * le titre exact (pas un remix). Aucun → pas de pochette d'internet (celle du téléphone reste possible).
+     */
+    private fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9]"), "")
+
+    private fun search(t: String, a: String): String? {
+        val q = "$a $t".trim()
+        val js = get("https://api.deezer.com/search?limit=10&q=" + URLEncoder.encode(q, "UTF-8"))?.let { runCatching { JSONObject(String(it)) }.getOrNull() } ?: return null
+        val arr = js.optJSONArray("data") ?: return null
+        val nt = norm(t); val na = norm(a)
+        if (nt.isEmpty()) return null
+        var best: String? = null; var bestScore = -1
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val it = norm(clean(o.optString("title"))); val full = norm(o.optString("title"))
+            val ia = norm(o.optJSONObject("artist")?.optString("name").orEmpty())
+            val artistOk = na.isEmpty() || ia == na || (ia.length > 2 && (na.contains(ia) || ia.contains(na)))
+            if (!artistOk || it != nt) continue
+            val cover = o.optJSONObject("album")?.optString("cover_big")?.takeIf { c -> c.startsWith("http") } ?: continue
+            // Titre exact sans « remix / version » d'abord, puis le premier venu
+            val score = (if (full == nt) 2 else 0) + (if (ia == na) 1 else 0)
+            if (score > bestScore) { bestScore = score; best = cover }
+        }
+        return best
     }
 
     @Volatile private var moved = false
@@ -50,12 +75,14 @@ object CoverArt {
         if (!moved) synchronized(this) {
             if (!moved) {
                 moved = true; d.mkdirs()
-                File(ctx.cacheDir, "pochettes").listFiles()?.forEach { f -> runCatching { if (!File(d, f.name).exists()) f.renameTo(File(d, f.name)) else f.delete() } }
+                File(ctx.cacheDir, "pochettes").listFiles()?.forEach { f -> runCatching { f.delete() } }
+                d.listFiles()?.filter { !it.name.startsWith("v2-") }?.forEach { f -> runCatching { f.delete() } }
             }
         }
         return d
     }
-    private fun file(ctx: Context, k: String) = File(dir(ctx), "${k.hashCode().toUInt().toString(16)}.jpg")
+    // « v2- » : pochettes trouvées avec la recherche vérifiée ; les anciennes (peut-être fausses) ne sont plus lues
+    private fun file(ctx: Context, k: String) = File(dir(ctx), "v2-${k.hashCode().toUInt().toString(16)}.jpg")
 
     /** Où la pochette a été trouvée la dernière fois (pour le journal) : mémoire, appareil, internet. */
     @Volatile var lastSource = ""
@@ -83,7 +110,7 @@ object CoverArt {
         lastSource = if (file.exists()) "appareil" else "internet"
         val bytes = if (file.exists()) file.readBytes() else {
             val t = clean(title); val a = clean(artist)
-            val url = (if (a.isNotEmpty()) search("artist:\"$a\" track:\"$t\"") else null) ?: search("$a $t".trim())
+            val url = search(t, a)
             url?.let { get(it) }?.also { b -> runCatching { file.parentFile?.mkdirs(); file.writeBytes(b) } }
         }
         val bmp = bytes?.let { b -> runCatching { BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }.getOrNull() }
