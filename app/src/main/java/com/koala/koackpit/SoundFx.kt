@@ -69,6 +69,11 @@ object SoundFx {
         watchVolume(app)
         val t = tone(app)
         val extra = loudBoost(app, t)
+        // Neutre = AUCUN traitement (08/12 : plus de son à droite ; le son sans Koackpit doit pouvoir être comparé)
+        if (t.bass == 0 && t.mid == 0 && t.treble == 0 && extra == 0f) {
+            if (dp != null) { release(); WakeLog.add(app, "Son : Neutre → traitement du son retiré") }
+            return
+        }
         if (dp == null) {
             dp = runCatching { build() }
                 .onFailure { if (!logged) { logged = true; WakeLog.add(app, "Son : réglage refusé par Android (${it.javaClass.simpleName} ${it.message.orEmpty()})") } }
