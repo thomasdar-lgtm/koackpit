@@ -430,8 +430,25 @@ class WakeService : Service() {
                 val hfp = CarLink.hfpState()
                 if (src == CarLink.SRC_BT || hfp == null || hfp != 3) return@Thread   // revenue seule, pas de téléphone ou appel
                 btRestores.addLast(android.os.SystemClock.elapsedRealtime())
+                val homeShown = MainActivity.visible
                 val ok = CarLink.enterSource(CarLink.SRC_BT)
                 WakeLog.add(this, "Source Bluetooth perdue (autoradio) : remise " + if (ok) "demandée" else "refusée")
+                // 12/12 03:39 : remettre la source Bluetooth a fait passer la page Bluetooth de l'autoradio devant
+                // Koackpit (il a fallu appuyer sur MENU). On vérifie et on revient à Koackpit si c'est le cas.
+                Thread.sleep(1500)
+                val top = RootWindows.top(this).orEmpty()
+                if (top.startsWith("android.car.app.bt")) main.post {
+                    when {
+                        Prefs.driving(this) && !MusicActivity.isOpen() -> {
+                            WakeLog.add(this, "Page Bluetooth passée devant : retour à la conduite"); relaunchDriving(this, 0)
+                        }
+                        homeShown || !Prefs.driving(this) -> {
+                            WakeLog.add(this, "Page Bluetooth passée devant : retour à l'accueil")
+                            startActivity(Intent(this, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                        }
+                    }
+                }
             }.start()
         }, 1500)
     }

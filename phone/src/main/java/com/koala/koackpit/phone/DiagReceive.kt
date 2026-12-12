@@ -64,6 +64,9 @@ object DiagReceive {
         }
         if (left > 0) { cr.delete(uri, null, null); return@run false }
         cr.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        // 1.19 : gardé pour le bouton « Envoyer le dernier diagnostic » de l'appli (12/12 : notification perdue
+        // après une fausse manip → il fallait refaire le diagnostic sur l'autoradio)
+        c.getSharedPreferences("diag", Context.MODE_PRIVATE).edit().putString("uri", uri.toString()).putString("name", name).apply()
 
         val share = Intent(Intent.ACTION_SEND).apply {
             type = "application/zip"
@@ -85,5 +88,24 @@ object DiagReceive {
             .setContentIntent(pi).setAutoCancel(true).build())
         RadioWatch.add("Diagnostic reçu de l'autoradio : $name")
         true
+    }
+
+    /** Nom du dernier diagnostic reçu (null si aucun, ou supprimé depuis). */
+    fun lastName(c: Context): String? {
+        val p = c.getSharedPreferences("diag", Context.MODE_PRIVATE)
+        val u = p.getString("uri", null) ?: return null
+        val ok = runCatching { c.contentResolver.openFileDescriptor(android.net.Uri.parse(u), "r")?.use { true } ?: false }.getOrDefault(false)
+        return if (ok) p.getString("name", "diagnostic") else null
+    }
+
+    /** Rouvre le menu Partager pour le dernier diagnostic reçu. */
+    fun shareLast(c: Context) {
+        val u = c.getSharedPreferences("diag", Context.MODE_PRIVATE).getString("uri", null) ?: return
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "application/zip"
+            putExtra(Intent.EXTRA_STREAM, android.net.Uri.parse(u))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        c.startActivity(Intent.createChooser(share, "Envoyer le diagnostic").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 }

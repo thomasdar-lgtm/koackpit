@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var nearby: Button
     private lateinit var version: TextView
     private lateinit var update: Button
+    private lateinit var lastDiag: Button
     @Volatile private var available: PhoneUpdate.Info? = null
     private var checkedAt = 0L
 
@@ -47,6 +48,12 @@ class MainActivity : Activity() {
             setOnClickListener { startUpdate() }
         }
         col.addView(update)
+        // Dernier diagnostic reçu de l'autoradio (1.19) : renvoyable sans refaire le fichier
+        lastDiag = Button(this).apply {
+            isAllCaps = false; visibility = android.view.View.GONE
+            setOnClickListener { DiagReceive.shareLast(this@MainActivity) }
+        }
+        col.addView(lastDiag)
         status = text(17f, Color.WHITE); col.addView(status)
         track = text(15f, Color.rgb(138, 150, 176)); col.addView(track)
         grant = Button(this).apply {
@@ -181,6 +188,11 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); h.post(tick); checkUpdate() }
+    override fun onResume() {
+        super.onResume(); h.post(tick); checkUpdate()
+        val n = DiagReceive.lastName(this)
+        lastDiag.visibility = if (n == null) android.view.View.GONE else android.view.View.VISIBLE
+        if (n != null) lastDiag.text = "Envoyer le dernier diagnostic ($n)"
+    }
     override fun onPause() { super.onPause(); h.removeCallbacks(tick) }
 }

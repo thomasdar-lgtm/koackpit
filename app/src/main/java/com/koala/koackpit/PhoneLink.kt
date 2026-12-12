@@ -180,7 +180,10 @@ object PhoneLink {
                     // Premier contact, reprise après plus d'une minute sans téléphone (veille de l'autoradio, coupure
                     // du Wi-Fi) ou appli du téléphone relancée : on se recale sans rien afficher. Sinon, au démarrage,
                     // les messages reçus (et déjà lus) pendant que la voiture dormait réapparaissaient (constaté le 19/11).
-                    val gap = android.os.SystemClock.elapsedRealtime() - lastOk
+                    // 12/12 : après 12 h de veille, l'écart mesuré n'était que de 41 s (l'horloge interne de
+                    // l'autoradio s'arrête pendant sa veille) → les 20 notifications de l'absence revenaient.
+                    // On prend aussi l'écart à l'heure réelle.
+                    val gap = maxOf(android.os.SystemClock.elapsedRealtime() - lastOk, System.currentTimeMillis() - lastOkWall)
                     if (notifSeq < 0 || gap > 60_000 || seq < notifSeq) notifSeq = seq
                     else if (seq > notifSeq) {
                         val arr = get("http://$gw:$PORT/notifs?since=$notifSeq")?.let { runCatching { org.json.JSONArray(String(it)) }.getOrNull() }
@@ -224,7 +227,7 @@ object PhoneLink {
                     if (js.optInt("out", 0) > 0 && !receiving) app?.let { a -> receiving = true; val g = gw!!; Thread { try { Inbox.fetch(a, "http://$g:$PORT") } finally { receiving = false } }.start() }
                 }
             }
-            if (ok) lastOk = android.os.SystemClock.elapsedRealtime()
+            if (ok) { lastOk = android.os.SystemClock.elapsedRealtime(); lastOkWall = System.currentTimeMillis() }
             // Coupure du Wi-Fi : on garde les dernières infos 3 min (la position continue d'avancer sur place)
             else if (android.os.SystemClock.elapsedRealtime() - lastOk > 180_000) main.post { connected.value = false }
             // 1,5 s quand le téléphone répond ; sinon on retente toutes les 2 s pour reprendre vite
@@ -265,6 +268,7 @@ object PhoneLink {
      * en milieu de titre). null si l'appli du téléphone ne répond pas ou ne donne pas la position.
      */
     @Volatile private var lastOk = 0L
+    @Volatile private var lastOkWall = 0L
     @Volatile private var fastUntil = 0L
 
     /**
