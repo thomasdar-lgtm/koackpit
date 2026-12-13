@@ -49,7 +49,8 @@ object SoundFx {
         val am = c.getSystemService(AudioManager::class.java) ?: return 0f
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val r = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
-        return if (r >= 0.4f) 0f else ((0.4f - r) / 0.4f * 4f).let { Math.round(it * 2) / 2f }
+        // Par pas de 1 dB : moins de changements de réglage quand le volume bouge
+        return if (r >= 0.4f) 0f else Math.round((0.4f - r) / 0.4f * 4f).toFloat()
     }
 
     private fun build(): DynamicsProcessing {
@@ -58,8 +59,9 @@ object SoundFx {
             true, cut.size, false, 0, false, 0, true,
         ).build()
         val d = DynamicsProcessing(0, 0, cfg)
-        // Limiteur juste sous le maximum : évite la saturation causée par les basses ajoutées
-        d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -3f, 0f))
+        // Limiteur de secours seulement (la marge d'entrée évite déjà la saturation) : réaction plus douce
+        // qu'avant (5 ms / 300 ms), un limiteur rapide déforme les basses
+        d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 5f, 300f, 10f, -1f, 0f))
         return d
     }
 
@@ -85,10 +87,15 @@ object SoundFx {
         runCatching {
             val g = gains(t, extra)
             for (i in cut.indices) d.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cut[i], g[i]))
+            // 13/12 : basses renforcées → « saturé, ça grésille ». Les +6 dB (jusqu'à +10 avec le volume bas)
+            // dépassaient le maximum et le limiteur écrasait le son en permanence. On baisse donc d'abord tout le
+            // son d'autant que le plus fort renfort : les basses ressortent sans jamais dépasser. Le son général
+            // est un peu moins fort, à compenser avec le volume.
+            d.setInputGainAllChannelsTo(-(g.maxOrNull() ?: 0f).coerceAtLeast(0f))
             d.enabled = true
             applied = t to extra
         }.onFailure { WakeLog.add(app, "Son : réglage non appliqué (${it.javaClass.simpleName})"); release(); return }
-        WakeLog.add(app, "Son : basses ${t.bass}, médiums ${t.mid}, aigus ${t.treble} dB" +
+        WakeLog.add(app, "Son : basses ${t.bass}, médiums ${t.mid}, aigus ${t.treble} dB, marge ${(gains(t, extra).maxOrNull() ?: 0f).coerceAtLeast(0f)} dB" +
             if (extra > 0f) " (+$extra dB de basses, volume bas)" else "")
     }
 
