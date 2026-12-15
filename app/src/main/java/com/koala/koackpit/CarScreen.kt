@@ -223,14 +223,15 @@ private fun BatteryCard(v: Float?, engineOn: Boolean) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.LaunchedEffect(Unit) { BatteryWatch.load(ctx) }
         BatteryWatch.last.value?.let { r ->
-            val drop = r.to - r.from
-            val dColor = when { drop <= -0.3f -> Red; drop <= -0.15f -> warn; else -> Muted }
+            // Tension au démarrage (repère bonne / faible / à recharger) ; l'écart depuis la coupure n'est montré
+            // que si la coupure s'est faite moteur arrêté (sinon c'était la tension de charge, écart faux, 13/12)
+            val lbl = BatteryWatch.label(r.to)
+            val c = when (lbl) { "à recharger" -> Red; "faible" -> warn; else -> Muted }
             Spacer(Modifier.height(6.dp))
-            Text("Dernier arrêt : ${BatteryWatch.duration(r.ms)}", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(
-                String.format(Locale.FRANCE, "%.2f V → %.2f V  (%+.2f V)", r.from, r.to, drop),
-                color = dColor, fontSize = 13.sp, fontWeight = FontWeight.Black,
-            )
+            Text("Au démarrage, après ${BatteryWatch.duration(r.ms)} d'arrêt", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(String.format(Locale.FRANCE, "%.2f V · %s", r.to, lbl), color = c, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            if (!r.charging) Text(String.format(Locale.FRANCE, "%.2f V à la coupure (%+.2f V)", r.from, r.to - r.from),
+                color = Muted, fontSize = 12.sp)
         }
     }
 }

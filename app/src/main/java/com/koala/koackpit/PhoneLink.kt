@@ -215,7 +215,14 @@ object PhoneLink {
                         duration.value = js.optLong("dur", 0L)
                         connected.value = true
                         title.value = js.optString("title"); artist.value = js.optString("artist")
-                        playing.value = js.optBoolean("playing")
+                        val pl = js.optBoolean("playing")
+                        // 15/12 : « la musique se met toute seule en pause », sans trace au journal. Chaque passage
+                        // lecture ↔ pause vu par le téléphone est maintenant noté, avec l'état Bluetooth du moment.
+                        if (pl != playing.value && connected.value) app?.let { a ->
+                            WakeLog.add(a, "Musique : ${if (pl) "lecture" else "PAUSE"} (${friendly(js.optString("app"))}, " +
+                                "Bluetooth ${CarLink.hfpState() ?: "?"}, source ${CarLink.currentSource() ?: "?"})")
+                        }
+                        playing.value = pl
                         if (newArt.isEmpty()) { art.value = null; artId = "" }
                         else if (bmp != null) { art.value = bmp; artId = newArt }
                     }
