@@ -319,6 +319,7 @@ class WakeService : Service() {
     }
 
     override fun onCreate() {
+        VolumeProbe.start(this)
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Koackpit", NotificationManager.IMPORTANCE_MIN))
