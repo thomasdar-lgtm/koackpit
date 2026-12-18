@@ -37,6 +37,8 @@ jobs:
           cp updater/build/outputs/apk/release/updater-release.apk KoackpitUpdater.bin
           # Appli compagnon du téléphone (S25), à installer sur le téléphone
           cp phone/build/outputs/apk/release/phone-release.apk KoackpitTelephone.apk
+          # Couche « barre de volume masquée » pour l'interface système (téléchargée par Koackpit à la demande)
+          cp volumeoverlay/build/outputs/apk/release/volumeoverlay-release.apk KoackpitVolume.apk
           # Version de l'appli du téléphone (« numéro nom ») : l'appli s'en sert pour se mettre à jour (1.6)
           echo "$(grep -oP 'versionCode = \K[0-9]+' phone/build.gradle.kts) $(grep -oP 'versionName = "\K[^"]+' phone/build.gradle.kts)" > KoackpitTelephone.txt
           cat KoackpitTelephone.txt
@@ -49,6 +51,7 @@ jobs:
             KoackpitUpdater.bin
             KoackpitTelephone.apk
             KoackpitTelephone.txt
+            KoackpitVolume.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -60,6 +63,7 @@ jobs:
             KoackpitUpdater.bin
             KoackpitTelephone.apk
             KoackpitTelephone.txt
+            KoackpitVolume.apk
           make_latest: true
 
       - name: Report

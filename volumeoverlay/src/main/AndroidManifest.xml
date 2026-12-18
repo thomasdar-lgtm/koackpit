@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <overlay android:targetPackage="com.android.systemui" android:priority="100" />
+    <application android:hasCode="false" android:label="Koackpit : barre de volume masquée" />
+</manifest>

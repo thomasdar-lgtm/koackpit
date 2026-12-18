@@ -323,6 +323,15 @@ private fun AutoradioScreen(
                     Spacer(Modifier.height(8.dp))
                     SettingButton("Régler le son ›", onSound)
                 }
+                SettingsSection("Barre de volume") {
+                    val ctx = LocalContext.current
+                    var hidden by remember { mutableStateOf(VolumeBar.hidden(ctx)) }
+                    // Après une tentative (réussie ou non), le choix affiché suit l'état réel
+                    androidx.compose.runtime.LaunchedEffect(VolumeBar.status.value) { if (!VolumeBar.busy) hidden = VolumeBar.hidden(ctx) }
+                    TwoChoice("Pastille Koackpit", "D'origine", hidden) { if (!VolumeBar.busy && it != hidden) { hidden = it; VolumeBar.set(ctx, it) } }
+                    Text(VolumeBar.status.value.ifEmpty { "D'origine : la grande barre d'Android. Pastille : petite, en haut à droite, 1,5 s." },
+                        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
                 SettingsSection("Applis de l'autoradio") {
                     Text("Couper les applis d'origine inutiles (radio, DVD…) pour un autoradio plus léger.", color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.height(8.dp))

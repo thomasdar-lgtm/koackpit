@@ -24,6 +24,12 @@ object VolumeProbe {
             app.registerReceiver(object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context, i: Intent) {
                     if (i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != android.media.AudioManager.STREAM_MUSIC) return
+                    // Barre d'origine masquée : pastille Koackpit à la place
+                    if (VolumeBar.hidden(app)) runCatching {
+                        val am = app.getSystemService(android.media.AudioManager::class.java)
+                        VolumeOverlay.show(app, i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)),
+                            am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC))
+                    }
                     if (probes >= 3) return
                     probes++
                     val v = i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)

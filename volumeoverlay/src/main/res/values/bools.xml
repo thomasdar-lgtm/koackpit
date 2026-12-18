@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lu par l'interface système au démarrage (VolumeUI.start) : non = pas de barre de volume -->
+    <bool name="enable_volume_ui">false</bool>
+</resources>
