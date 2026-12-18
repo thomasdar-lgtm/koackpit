@@ -253,6 +253,18 @@ open class Screenshots {
         }
     } }
 
+    private fun volume(name: String, level: Int) = captureRoboImage("build/screens/${p}$name.png") { Scaled {
+        Box(Modifier.fillMaxSize()) {
+            HomeContent("17:42", "Jeudi 12 novembre", "Waze", media, RailActions(), {}, {}, {}, {})
+            androidx.compose.ui.viewinterop.AndroidView(
+                { ctx -> VolumeOverlay.build(ctx, level, 40) },
+                Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = 16.dp, end = 16.dp),
+            )
+        }
+    } }
+    @Test fun volume_12() = volume("volume-12", 12)
+    @Test fun volume_0() = volume("volume-0", 0)
+
     @Test fun appel_entrant() = appel("appel-entrant", CallOverlay.Call(5, "Cindy", "06 12 34 56 78", 0, true))
     @Test fun appel_en_cours() = appel("appel-en-cours", CallOverlay.Call(6, "Garage Dupont", "05 58 00 00 00", 83, true))
     @Test fun appel_clavier() = appel("appel-clavier", CallOverlay.Call(6, "Service client", "3900", 45, true, keypad = true, typed = "12"))
