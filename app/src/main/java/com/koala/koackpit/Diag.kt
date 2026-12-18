@@ -153,6 +153,14 @@ object Diag {
             "Son : effets" to "dumpsys media.audio_flinger 2>&1 | grep -i -A3 effect | head -n 60",
             "Son : focus et volumes" to "dumpsys audio 2>&1 | sed -n '1,80p'",
             "Son : réglages autoradio" to "getprop | grep -i -E 'audio|a2dp|eq|dsp|sound' | head -n 60",
+            // Barre de volume d'origine (18/12) : LECTURE SEULE. L'autoradio accepte-t-il une « couche » qui change
+            // l'apparence de l'interface système (barre de volume invisible), et peut-on l'annuler sans risque ?
+            "Barre de volume : système" to "getprop ro.build.version.sdk; getprop ro.build.type; getprop ro.secure; getprop ro.debuggable; getprop ro.boot.veritymode; getprop ro.boot.verifiedbootstate; getenforce 2>&1",
+            "Barre de volume : couches installées" to "cmd overlay list 2>&1 | head -n 80",
+            "Barre de volume : dossiers de couches" to "ls -la /system/overlay /vendor/overlay /product/overlay /oem/overlay 2>&1 | head -n 60",
+            "Barre de volume : partitions" to "mount 2>&1 | grep -E ' /system | / | /vendor | /product | /oem ' | head -n 10; df -h /system /vendor 2>&1 | head -n 6",
+            "Barre de volume : interface système" to "pm path com.android.systemui 2>&1; ls -la /system/priv-app/SystemUI 2>&1 | head -n 10; dumpsys package com.android.systemui 2>&1 | grep -E 'versionName|codePath|overlay|flags=' | head -n 12",
+            "Barre de volume : réglages liés" to "settings list secure 2>&1 | grep -i -E 'volume|sysui' | head -n 20; settings list global 2>&1 | grep -i -E 'volume|overlay' | head -n 20",
         )
         val script = cmds.joinToString("; ") { (t, c) -> "echo; echo '=== $t'; $c" }
         append(runCatching { RootAccess.run(ctx, script, 60_000) }.getOrElse { "Accès système indisponible : ${it.message}" })
