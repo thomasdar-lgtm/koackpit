@@ -25,6 +25,9 @@ android {
         }
     }
 
+    // Couche pour l'autoradio (Android 9) : pas de Play Store, on garde la cible 28
+    lint { checkReleaseBuilds = false; abortOnError = false }
+
     buildTypes {
         release {
             isMinifyEnabled = false
