@@ -558,8 +558,8 @@ fun DrivePanel(
             // Barre du haut : accueil, heure, fermer
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SmallRound(Icons.Filled.Home, onHome)
-                // Limitation de la route : toujours en vue pendant la conduite (à côté du GPS aussi)
-                if (limit != null) { Spacer(Modifier.width(8.dp)); LimitSign(limit, Modifier.graphicsLayer { alpha = if (SpeedLimit.estimated.value) 0.6f else 1f }, size = 38) }
+                // Limitation de la route : seulement en plein écran. À côté du GPS, Waze l'affiche déjà (18/12)
+                if (limit != null && !narrow) { Spacer(Modifier.width(8.dp)); LimitSign(limit, Modifier.graphicsLayer { alpha = if (SpeedLimit.estimated.value) 0.6f else 1f }, size = 38) }
                 Spacer(Modifier.weight(1f))
                 Text(time, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.width(8.dp))
@@ -568,7 +568,8 @@ fun DrivePanel(
                 SmallRound(Icons.Filled.Close, onClose)
             }
             // Zone de danger : entre la barre du haut et la musique (pousse la carte, ne cache rien)
-            if (radar != null) RadarAlert(radar, compact = narrow)
+            // À côté du GPS, Waze signale déjà les radars (18/12) : alerte Koackpit seulement en plein écran
+            if (radar != null && !narrow) RadarAlert(radar, compact = false)
             // Carte musique. En plein écran : lecture à gauche, paroles à droite (tout l'écran est utilisé)
             CardBox(Modifier.weight(1f).fillMaxWidth()) {
                 Row(Modifier.fillMaxSize()) {
