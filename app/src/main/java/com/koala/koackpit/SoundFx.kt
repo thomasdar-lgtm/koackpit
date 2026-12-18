@@ -94,7 +94,11 @@ object SoundFx {
             d.setInputGainAllChannelsTo(-(g.maxOrNull() ?: 0f).coerceAtLeast(0f))
             d.enabled = true
             applied = t to extra
-        }.onFailure { WakeLog.add(app, "Son : réglage non appliqué (${it.javaClass.simpleName})"); release(); return }
+        }.onFailure {
+            // 18/12 13:48:23 : refus passager juste après un vocal ; le traitement était alors retiré puis remis
+            // 23 s plus tard (le son « baissait d'un coup »). On le garde et on réessaie au prochain passage.
+            WakeLog.add(app, "Son : réglage non appliqué (${it.javaClass.simpleName} ${it.message.orEmpty()}), nouvel essai plus tard"); return
+        }
         WakeLog.add(app, "Son : basses ${t.bass}, médiums ${t.mid}, aigus ${t.treble} dB, marge ${(gains(t, extra).maxOrNull() ?: 0f).coerceAtLeast(0f)} dB" +
             if (extra > 0f) " (+$extra dB de basses, volume bas)" else "")
     }

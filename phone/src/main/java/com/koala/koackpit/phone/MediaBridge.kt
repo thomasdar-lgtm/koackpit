@@ -196,8 +196,12 @@ class MediaBridge : NotificationListenerService() {
             if (callAudio(am)) { sawCall = true; normalSince = 0L }
             else if (normalSince == 0L) normalSince = now
             when {
-                (sawCall || endAsked) && normalSince > 0 && now - normalSince >= 1000 ->
-                    unmute(if (endAsked) "fin du vocal, liaison d'appel fermée depuis 1 s" else "fin du vocal vue par le téléphone")
+                endAsked && normalSince > 0 && now - normalSince >= 1000 -> unmute("fin du vocal, liaison d'appel fermée depuis 1 s")
+                // 1.22 : le 18/12 à 13:48:17, le téléphone avait fini 3 s avant que l'autoradio quitte son mode appel
+                // (13:48:20) : rendue trop tôt, la musique arrivait « en fond, très loin » (l'autoradio l'atténue tant
+                // qu'il est en appel). Le son est donc rendu sur l'ordre de l'autoradio ; le téléphone ne le rend
+                // de lui-même que si l'ordre n'arrive pas 8 s après la fin vue de son côté.
+                sawCall && normalSince > 0 && now - normalSince >= 8000 -> unmute("fin du vocal vue par le téléphone, sans nouvelles de l'autoradio")
                 // Plafond : jamais plus de 6 s d'attente après la fin annoncée par l'autoradio
                 endAsked && now - endAskedAt > 6000 -> unmute("6 s après la fin annoncée (liaison d'appel toujours vue ouverte)")
                 !sawCall && !endAsked && now - mutedAt > 15_000 -> unmute("aucun vocal après 15 s")
