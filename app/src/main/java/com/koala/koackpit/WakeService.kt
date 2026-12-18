@@ -354,6 +354,7 @@ class WakeService : Service() {
         main.postDelayed(weatherWatch, 3_000)
         main.postDelayed(soundWatch, 1500)   // 15/12 : 30 s avant, le son restait sans réglage après chaque mise à jour
         SpeedLimit.start(this)
+        GpsWatch.start(this)
         main.postDelayed(sourceWatch, 4000)
         // Données de la voiture (vitesse…) lues sur le bus CAN
         main.postDelayed({ CanBus.start(this) }, 2000)
