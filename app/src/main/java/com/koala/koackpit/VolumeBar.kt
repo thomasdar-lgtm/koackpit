@@ -44,22 +44,61 @@ object VolumeBar {
         }.start()
     }
 
+    private fun listed(app: Context) = RootAccess.run(app, "cmd overlay list 2>&1 | grep '$PKG'", 20_000)
+
     private fun hideBar(app: Context) {
-        say(app, "téléchargement de la couche…")
-        val url = "https://github.com/thomasdar-lgtm/koackpit/releases/download/v${BuildConfig.VERSION_NAME}/KoackpitVolume.apk"
-        val f = kotlinx.coroutines.runBlocking { Updater.download(app, url) {} }
-        say(app, "installation…")
-        val inst = RootAccess.run(app, "cp '${f.path}' /data/local/tmp/kvol.apk && chmod 644 /data/local/tmp/kvol.apk && pm install -r /data/local/tmp/kvol.apk 2>&1; rm -f /data/local/tmp/kvol.apk; cmd overlay list 2>&1 | grep '$PKG'", 60_000)
-        if (!inst.contains(PKG)) {
-            say(app, "l'autoradio n'accepte pas la couche installée comme appli (${inst.lines().firstOrNull { it.isNotBlank() }?.trim().orEmpty()}). Rien n'a été changé.")
+        prefs(app).edit().putBoolean("volBarWanted", true).apply()
+        if (!listed(app).contains(PKG)) {
+            // 18/12 : installée comme une appli, la couche est refusée par Android 9 (elle doit être dans la partie
+            // système). On la copie dans /vendor/overlay, à côté des couches de l'autoradio, puis redémarrage.
+            say(app, "téléchargement de la couche…")
+            val url = "https://github.com/thomasdar-lgtm/koackpit/releases/download/v${BuildConfig.VERSION_NAME}/KoackpitVolume.apk"
+            val f = kotlinx.coroutines.runBlocking { Updater.download(app, url) {} }
+            say(app, "ouverture de la partie système…")
+            val rw = RootAccess.run(app, "mount -o rw,remount /vendor 2>&1; mount | grep ' /vendor '", 20_000)
+            if (!rw.contains("(rw")) {
+                prefs(app).edit().putBoolean("volBarWanted", false).apply()
+                say(app, "l'autoradio refuse d'ouvrir sa partie système : ${rw.trim().take(160)}. Rien n'a été changé.")
+                return
+            }
+            val cp = RootAccess.run(app, "mkdir -p /vendor/overlay/KoackpitVolume && cp '${f.path}' /vendor/overlay/KoackpitVolume/KoackpitVolume.apk " +
+                "&& chmod 755 /vendor/overlay/KoackpitVolume && chmod 644 /vendor/overlay/KoackpitVolume/KoackpitVolume.apk " +
+                "&& chown -R root:root /vendor/overlay/KoackpitVolume; restorecon -R /vendor/overlay/KoackpitVolume 2>&1; sync; " +
+                "mount -o ro,remount /vendor 2>&1; ls -la /vendor/overlay/KoackpitVolume 2>&1", 30_000)
+            if (!cp.contains("KoackpitVolume.apk")) {
+                RootAccess.run(app, "mount -o ro,remount /vendor", 10_000)
+                prefs(app).edit().putBoolean("volBarWanted", false).apply()
+                say(app, "copie impossible : ${cp.trim().take(160)}"); return
+            }
+            WakeLog.add(app, "Barre de volume : couche copiée dans la partie système : ${cp.trim().replace("\n", " | ").take(300)}")
+            say(app, "couche installée. Redémarre l'autoradio : la barre sera masquée automatiquement au démarrage.")
             return
         }
+        enable(app)
+    }
+
+    /** Au démarrage de Koackpit : finit le travail si la pastille a été choisie et que la couche est là. */
+    fun resume(ctx: Context) {
+        val app = ctx.applicationContext
+        if (!prefs(app).getBoolean("volBarWanted", false) || hidden(app) || busy) return
+        busy = true
+        Thread {
+            try {
+                Thread.sleep(20_000)
+                val l = listed(app)
+                if (l.contains(PKG)) enable(app) else WakeLog.add(app, "Barre de volume : couche pas encore vue par Android (${l.trim().take(80)})")
+            } catch (e: Exception) { say(app, "erreur (${e.javaClass.simpleName})") } finally { busy = false }
+        }.start()
+    }
+
+    private fun enable(app: Context) {
         val en = RootAccess.run(app, "cmd overlay enable $PKG 2>&1; cmd overlay list 2>&1 | grep '$PKG'", 20_000)
-        if (!en.contains("[x] $PKG")) { say(app, "activation refusée (${en.trim().take(120)}). Rien n'a été changé."); return }
+        if (!en.contains("[x] $PKG")) { say(app, "activation refusée : ${en.trim().take(160)}. Rien n'a été changé."); return }
         say(app, "relance de l'interface système…")
         if (!restartSystemUi(app)) {
             // Sécurité : l'interface système n'est pas revenue normalement → on retire la couche
             RootAccess.run(app, "cmd overlay disable $PKG", 20_000); restartSystemUi(app)
+            prefs(app).edit().putBoolean("volBarWanted", false).apply()
             say(app, "l'interface système n'est pas repartie normalement : couche retirée, barre d'origine rendue")
             return
         }
@@ -70,7 +109,7 @@ object VolumeBar {
     private fun showBar(app: Context) {
         say(app, "retour de la barre d'origine…")
         RootAccess.run(app, "cmd overlay disable $PKG 2>&1", 20_000)
-        prefs(app).edit().putBoolean("volBarHidden", false).apply()
+        prefs(app).edit().putBoolean("volBarHidden", false).putBoolean("volBarWanted", false).apply()
         restartSystemUi(app)
         say(app, "barre d'origine affichée")
     }
