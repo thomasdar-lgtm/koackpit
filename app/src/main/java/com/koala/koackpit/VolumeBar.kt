@@ -39,7 +39,7 @@ object VolumeBar {
         val app = ctx.applicationContext
         Thread {
             try { if (hide) hideBar(app) else showBar(app) } catch (e: Exception) {
-                say(app, "erreur (${e.javaClass.simpleName} ${e.message.orEmpty()})")
+                say(app, "erreur (${e.javaClass.simpleName} ${e.message.orEmpty()}), réessaie dans un instant")
             } finally { busy = false }
         }.start()
     }
@@ -84,10 +84,17 @@ object VolumeBar {
         busy = true
         Thread {
             try {
-                Thread.sleep(20_000)
-                val l = listed(app)
-                if (l.contains(PKG)) enable(app) else WakeLog.add(app, "Barre de volume : couche pas encore vue par Android (${l.trim().take(80)})")
-            } catch (e: Exception) { say(app, "erreur (${e.javaClass.simpleName})") } finally { busy = false }
+                // 18/12 16:13 : juste après le redémarrage, l'accès système n'était pas encore prêt
+                // (IllegalStateException) : jusqu'à 8 essais espacés de 15 s
+                for (i in 1..8) {
+                    Thread.sleep(if (i == 1) 20_000 else 15_000)
+                    val l = runCatching { listed(app) }.getOrElse {
+                        WakeLog.add(app, "Barre de volume : accès système pas prêt (essai $i : ${it.javaClass.simpleName} ${it.message.orEmpty()})"); null
+                    } ?: continue
+                    if (l.contains(PKG)) { enable(app); return@Thread }
+                    WakeLog.add(app, "Barre de volume : couche pas encore vue par Android (${l.trim().take(80)})"); return@Thread
+                }
+            } catch (e: Exception) { say(app, "erreur (${e.javaClass.simpleName} ${e.message.orEmpty()})") } finally { busy = false }
         }.start()
     }
 
