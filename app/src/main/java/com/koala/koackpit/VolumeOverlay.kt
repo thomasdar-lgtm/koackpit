@@ -42,6 +42,27 @@ object VolumeOverlay {
         }
     }
 
+    /** Haut-parleur dessiné (couleur d'accent), barré quand le volume est à 0. */
+    class Speaker(c: Context, val muted: Boolean) : View(c) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(cv: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            p.color = AccentOnDark.toArgb(); p.style = Paint.Style.FILL
+            val path = android.graphics.Path().apply {
+                moveTo(w * 0.08f, h * 0.36f); lineTo(w * 0.30f, h * 0.36f); lineTo(w * 0.55f, h * 0.12f)
+                lineTo(w * 0.55f, h * 0.88f); lineTo(w * 0.30f, h * 0.64f); lineTo(w * 0.08f, h * 0.64f); close()
+            }
+            cv.drawPath(path, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = h * 0.09f; p.strokeCap = Paint.Cap.ROUND
+            if (muted) {
+                cv.drawLine(w * 0.68f, h * 0.34f, w * 0.94f, h * 0.66f, p); cv.drawLine(w * 0.94f, h * 0.34f, w * 0.68f, h * 0.66f, p)
+            } else {
+                cv.drawArc(RectF(w * 0.40f, h * 0.30f, w * 0.80f, h * 0.70f), -50f, 100f, false, p)
+                cv.drawArc(RectF(w * 0.40f, h * 0.12f, w * 0.98f, h * 0.88f), -50f, 100f, false, p)
+            }
+        }
+    }
+
     /** Vue de la pastille (séparée de l'affichage pour les captures d'écran). */
     fun build(c: Context, level: Int, max: Int): LinearLayout {
         val row = LinearLayout(c).apply {
@@ -53,10 +74,7 @@ object VolumeOverlay {
             elevation = dp(c, 8).toFloat()
             setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8))
         }
-        row.addView(TextView(c).apply {
-            text = if (level == 0) "🔇" else "🔊"; textSize = 15f
-            setPadding(0, 0, dp(c, 10), 0)
-        })
+        row.addView(Speaker(c, level == 0), LinearLayout.LayoutParams(dp(c, 22), dp(c, 22)).apply { marginEnd = dp(c, 10) })
         val b = Bar(c).apply { frac = if (max > 0) level.toFloat() / max else 0f }
         row.addView(b, LinearLayout.LayoutParams(dp(c, 120), dp(c, 6)))
         val n = TextView(c).apply {
