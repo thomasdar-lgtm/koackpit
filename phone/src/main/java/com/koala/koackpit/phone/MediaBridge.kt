@@ -173,42 +173,68 @@ class MediaBridge : NotificationListenerService() {
      * Le 15/12 à 18:07, Koackpit a été mis à jour pendant une dictée : il a oublié qu'il avait coupé le son et
      * ne l'a jamais rendu (rendu seulement par la sécurité, 18:09:35). On ne dépend plus de l'autoradio pour ça.
      */
+    /**
+     * 1.21 : 18/12, après une dictée la musique revenait d'abord « en fond, comme très loin », puis normale
+     * quelques secondes après : le son était rendu alors que la liaison d'appel Bluetooth (qualité téléphone)
+     * était encore ouverte, et la musique passait par elle. On attend maintenant qu'elle soit vraiment fermée
+     * (mode normal ET plus de liaison d'appel) depuis 1 s, y compris quand l'autoradio demande de rendre le son.
+     */
+    private fun callAudio(am: android.media.AudioManager): Boolean {
+        if (am.mode != android.media.AudioManager.MODE_NORMAL) return true
+        @Suppress("DEPRECATION") if (am.isBluetoothScoOn) return true
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val d = runCatching { am.communicationDevice }.getOrNull()
+            if (d != null && d.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO) return true
+        }
+        return false
+    }
     private val muteGuard = object : Runnable {
         override fun run() {
             if (mutedAt == 0L) return
             val now = android.os.SystemClock.elapsedRealtime()
-            val mode = getSystemService(android.media.AudioManager::class.java).mode
-            if (mode != android.media.AudioManager.MODE_NORMAL) { sawCall = true; normalSince = 0L }
+            val am = getSystemService(android.media.AudioManager::class.java)
+            if (callAudio(am)) { sawCall = true; normalSince = 0L }
             else if (normalSince == 0L) normalSince = now
             when {
-                sawCall && normalSince > 0 && now - normalSince >= 2000 -> unmute("fin du vocal vue par le téléphone")
-                !sawCall && now - mutedAt > 15_000 -> unmute("aucun vocal après 15 s")
+                (sawCall || endAsked) && normalSince > 0 && now - normalSince >= 1000 ->
+                    unmute(if (endAsked) "fin du vocal, liaison d'appel fermée depuis 1 s" else "fin du vocal vue par le téléphone")
+                // Plafond : jamais plus de 6 s d'attente après la fin annoncée par l'autoradio
+                endAsked && now - endAskedAt > 6000 -> unmute("6 s après la fin annoncée (liaison d'appel toujours vue ouverte)")
+                !sawCall && !endAsked && now - mutedAt > 15_000 -> unmute("aucun vocal après 15 s")
                 now - mutedAt > 300_000 -> unmute("sécurité : 5 min")
                 now - lastVisit > 30_000 -> unmute("sécurité : autoradio absent")
-                else -> main.postDelayed(this, 500)
+                else -> main.postDelayed(this, 250)
             }
         }
     }
+    @Volatile private var endAsked = false
+    @Volatile private var endAskedAt = 0L
     private fun mute() {
         val am = getSystemService(android.media.AudioManager::class.java)
         runCatching { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, 0) }
             .onSuccess { RadioWatch.add("Vocal : son de la musique coupé (lecture continue)") }
             .onFailure { RadioWatch.add("Vocal : coupure du son refusée (${it.javaClass.simpleName})") }
-        mutedAt = android.os.SystemClock.elapsedRealtime(); sawCall = false; normalSince = 0L
-        main.removeCallbacks(muteGuard); main.postDelayed(muteGuard, 500)
+        mutedAt = android.os.SystemClock.elapsedRealtime(); sawCall = false; normalSince = 0L; endAsked = false
+        main.removeCallbacks(muteGuard); main.postDelayed(muteGuard, 250)
     }
     private fun unmute(why: String) {
         val was = mutedAt != 0L
         val am = getSystemService(android.media.AudioManager::class.java)
         runCatching { am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0) }
-        mutedAt = 0L; main.removeCallbacks(muteGuard)
+        mutedAt = 0L; endAsked = false; main.removeCallbacks(muteGuard)
         // Ordre de l'autoradio arrivé après que le téléphone a déjà rendu le son : rien à noter
         if (was) RadioWatch.add("Vocal : son de la musique rendu ($why)")
     }
 
     private fun command(a: String, ms: Long, pkg: String? = null) {
         if (a == "mute") { main.post { mute() }; return }
-        if (a == "unmute") { main.post { unmute("fin du vocal") }; return }
+        // L'autoradio voit la fin du vocal avant que le téléphone ait fermé sa liaison d'appel : on laisse la
+        // surveillance rendre le son une fois la liaison fermée (sinon, tout de suite)
+        if (a == "unmute") { main.post {
+            if (mutedAt != 0L && callAudio(getSystemService(android.media.AudioManager::class.java))) {
+                endAsked = true; endAskedAt = android.os.SystemClock.elapsedRealtime(); RadioWatch.add("Vocal : fin annoncée par l'autoradio, liaison d'appel encore ouverte → attente")
+            } else unmute("fin du vocal")
+        }; return }
         // Appli visée (1.12) : après un vocal, la session suivie pouvait avoir changé (appli Claude…) et « lecture »
         // partait vers la mauvaise appli : Deezer restait en pause (05/12). On vise alors l'appli mise en pause.
         val byPkg = pkg?.takeIf { it != current?.packageName }?.let { p ->
