@@ -1,0 +1,150 @@
+> Task :updater:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :updater:checkReleaseDuplicateClasses
+> Task :updater:desugarReleaseFileDependencies
+> Task :updater:mergeReleaseStartupProfile
+> Task :updater:processReleaseResources
+> Task :updater:mergeExtDexRelease
+> Task :updater:mergeReleaseArtProfile
+> Task :updater:mergeReleaseShaders
+> Task :updater:compileReleaseShaders NO-SOURCE
+> Task :updater:generateReleaseAssets UP-TO-DATE
+> Task :updater:mergeReleaseAssets
+> Task :updater:compressReleaseAssets
+> Task :updater:extractReleaseVersionControlInfo
+> Task :updater:optimizeReleaseResources
+> Task :updater:collectReleaseDependencies
+> Task :updater:sdkReleaseDependencyData
+> Task :updater:validateSigningRelease
+> Task :updater:writeReleaseAppMetadata
+> Task :updater:writeReleaseSigningConfigVersions
+> Task :volumeoverlay:preBuild UP-TO-DATE
+> Task :volumeoverlay:preReleaseBuild UP-TO-DATE
+> Task :volumeoverlay:mergeReleaseJniLibFolders
+> Task :volumeoverlay:mergeReleaseNativeLibs NO-SOURCE
+> Task :volumeoverlay:stripReleaseDebugSymbols NO-SOURCE
+> Task :volumeoverlay:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :volumeoverlay:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :volumeoverlay:checkReleaseDuplicateClasses
+> Task :volumeoverlay:javaPreCompileRelease
+> Task :volumeoverlay:checkReleaseAarMetadata
+> Task :volumeoverlay:generateReleaseResValues
+> Task :volumeoverlay:mapReleaseSourceSetPaths
+> Task :volumeoverlay:generateReleaseResources
+> Task :volumeoverlay:mergeReleaseResources
+> Task :volumeoverlay:packageReleaseResources
+> Task :volumeoverlay:parseReleaseLocalResources
+> Task :volumeoverlay:createReleaseCompatibleScreenManifests
+> Task :volumeoverlay:extractDeepLinksRelease
+> Task :volumeoverlay:processReleaseMainManifest
+> Task :volumeoverlay:processReleaseManifest
+> Task :volumeoverlay:processReleaseManifestForPackage
+> Task :volumeoverlay:processReleaseResources
+> Task :volumeoverlay:compileReleaseJavaWithJavac NO-SOURCE
+> Task :volumeoverlay:dexBuilderRelease
+> Task :volumeoverlay:desugarReleaseFileDependencies
+> Task :volumeoverlay:mergeReleaseStartupProfile
+> Task :volumeoverlay:mergeExtDexRelease
+> Task :volumeoverlay:mergeDexRelease
+> Task :volumeoverlay:mergeReleaseArtProfile
+> Task :volumeoverlay:mergeReleaseGlobalSynthetics
+> Task :volumeoverlay:compileReleaseArtProfile
+> Task :volumeoverlay:mergeReleaseShaders
+> Task :volumeoverlay:compileReleaseShaders NO-SOURCE
+> Task :volumeoverlay:generateReleaseAssets UP-TO-DATE
+> Task :volumeoverlay:mergeReleaseAssets
+> Task :volumeoverlay:compressReleaseAssets
+> Task :volumeoverlay:extractReleaseVersionControlInfo
+> Task :volumeoverlay:processReleaseJavaRes NO-SOURCE
+> Task :volumeoverlay:mergeReleaseJavaResource
+> Task :volumeoverlay:optimizeReleaseResources
+> Task :volumeoverlay:collectReleaseDependencies
+> Task :volumeoverlay:sdkReleaseDependencyData
+> Task :volumeoverlay:validateSigningRelease
+> Task :volumeoverlay:writeReleaseAppMetadata
+> Task :volumeoverlay:writeReleaseSigningConfigVersions
+> Task :volumeoverlay:packageRelease
+> Task :volumeoverlay:createReleaseApkListingFileRedirect
+> Task :volumeoverlay:assembleRelease
+
+> Task :updater:compileReleaseKotlin
+w: file:///home/runner/work/koackpit/koackpit/updater/src/main/java/com/koala/koackpit/updater/UpdateActivity.kt:42:26 'var systemUiVisibility: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/updater/src/main/java/com/koala/koackpit/updater/UpdateActivity.kt:42:52 'static field SYSTEM_UI_FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/updater/src/main/java/com/koala/koackpit/updater/UpdateActivity.kt:42:86 'static field SYSTEM_UI_FLAG_HIDE_NAVIGATION: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/updater/src/main/java/com/koala/koackpit/updater/UpdateActivity.kt:43:18 'static field SYSTEM_UI_FLAG_IMMERSIVE_STICKY: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/updater/src/main/java/com/koala/koackpit/updater/UpdateActivity.kt:92:29 'fun onBackPressed(): Unit' is deprecated. Deprecated in Java.
+
+> Task :updater:compileReleaseJavaWithJavac NO-SOURCE
+> Task :updater:generateReleaseLintVitalReportModel
+> Task :updater:dexBuilderRelease
+> Task :updater:mergeDexRelease
+> Task :updater:mergeReleaseGlobalSynthetics
+> Task :updater:compileReleaseArtProfile
+> Task :updater:processReleaseJavaRes
+
+> Task :phone:compileReleaseKotlin
+w: file:///home/runner/work/koackpit/koackpit/phone/src/main/java/com/koala/koackpit/phone/MediaBridge.kt:128:28 'fun getParcelableArray(p0: String?): (Array<Parcelable!>?..Array<out Parcelable!>?)' is deprecated. Deprecated in Java.
+
+> Task :phone:compileReleaseJavaWithJavac NO-SOURCE
+> Task :updater:mergeReleaseJavaResource
+> Task :phone:generateReleaseLintVitalReportModel
+> Task :app:compileReleaseKotlin
+> Task :phone:dexBuilderRelease
+> Task :phone:mergeDexRelease
+> Task :phone:mergeReleaseGlobalSynthetics
+> Task :phone:compileReleaseArtProfile
+> Task :phone:processReleaseJavaRes
+> Task :phone:mergeReleaseJavaResource
+> Task :phone:packageRelease
+> Task :phone:createReleaseApkListingFileRedirect
+> Task :updater:packageRelease
+> Task :updater:createReleaseApkListingFileRedirect
+> Task :updater:lintVitalAnalyzeRelease
+> Task :updater:lintVitalReportRelease
+> Task :updater:lintVitalRelease
+> Task :updater:assembleRelease
+> Task :phone:lintVitalAnalyzeRelease
+> Task :phone:lintVitalReportRelease
+> Task :phone:lintVitalRelease
+> Task :phone:assembleRelease
+
+> Task :app:compileReleaseKotlin
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/CarScreen.kt:115:35 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/Diag.kt:95:90 'field protectionLevel: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/Diag.kt:100:101 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/DiagActivity.kt:287:58 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/FullScreen.kt:17:65 'static field FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/FullScreen.kt:56:80 'static field FLAG_FULLSCREEN: Int' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/MainActivity.kt:271:34 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/Radar.kt:149:60 Condition is always 'true'.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/Slim.kt:153:35 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/WakeService.kt:231:112 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/WakeService.kt:498:45 'val connectionInfo: WifiInfo!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/WakeService.kt:512:34 'val connectionInfo: WifiInfo!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/koackpit/koackpit/app/src/main/java/com/koala/koackpit/WakeService.kt:543:57 'var isWifiEnabled: Boolean' is deprecated. Deprecated in Java.
+
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:mergeDexRelease
+> Task :app:compileReleaseArtProfile
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:lintVitalAnalyzeRelease
+> Task :app:lintVitalReportRelease
+> Task :app:lintVitalRelease
+> Task :app:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797618327191.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/koackpit/koackpit/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 7s
+177 actionable tasks: 177 executed
