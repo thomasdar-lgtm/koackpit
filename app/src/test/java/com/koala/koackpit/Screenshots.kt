@@ -273,6 +273,24 @@ open class Screenshots {
             )
         }
     } }
+    private fun volumeStyle(name: String, style: Int, day: Boolean) = captureRoboImage("build/screens/${p}$name.png") { Scaled {
+        KTheme.day.value = day; KTheme.palette.value = 0; KTheme.style.value = 0; KTheme.accent.value = 15
+        Box(Modifier.fillMaxSize()) {
+            HomeContent("17:42", "Jeudi 12 novembre", "Waze", media, RailActions(), {}, {}, {}, {})
+            androidx.compose.ui.viewinterop.AndroidView(
+                { ctx -> VolumeOverlay.build(ctx, 18, 40, style) },
+                Modifier.align(if (style == 1) androidx.compose.ui.Alignment.CenterEnd else androidx.compose.ui.Alignment.TopEnd)
+                    .padding(top = 16.dp, end = 16.dp),
+            )
+        }
+    } }
+    @Test fun vol_style_0() = volumeStyle("vol-style-0", 0, false)
+    @Test fun vol_style_1() = volumeStyle("vol-style-1", 1, false)
+    @Test fun vol_style_2() = volumeStyle("vol-style-2", 2, false)
+    @Test fun vol_style_3() = volumeStyle("vol-style-3", 3, false)
+    @Test fun vol_style_1j() = volumeStyle("vol-style-1-jour", 1, true)
+    @Test fun vol_style_2j() = volumeStyle("vol-style-2-jour", 2, true)
+    @Test fun vol_style_3j() = volumeStyle("vol-style-3-jour", 3, true)
     @Test fun volume_bordeaux() = volumeAccent("volume-bordeaux", 16, false)
     @Test fun volume_bleu_golf() = volumeAccent("volume-bleu-golf", 15, false)
     @Test fun volume_bordeaux_jour() = volumeAccent("volume-bordeaux-jour", 16, true)
