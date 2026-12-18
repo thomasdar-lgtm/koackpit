@@ -37,7 +37,7 @@ object VolumeOverlay {
             val r = height / 2f
             p.color = Muted.copy(alpha = 0.3f).toArgb()
             cv.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), r, r, p)
-            p.color = AccentOnDark.toArgb()
+            p.color = Yellow.toArgb()     // couleur d'accent choisie (celle des boutons)
             if (frac > 0f) cv.drawRoundRect(RectF(0f, 0f, (width * frac).coerceAtLeast(height.toFloat()), height.toFloat()), r, r, p)
         }
     }
@@ -47,7 +47,7 @@ object VolumeOverlay {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
-            p.color = AccentOnDark.toArgb(); p.style = Paint.Style.FILL
+            p.color = Yellow.toArgb(); p.style = Paint.Style.FILL
             val path = android.graphics.Path().apply {
                 moveTo(w * 0.08f, h * 0.36f); lineTo(w * 0.30f, h * 0.36f); lineTo(w * 0.55f, h * 0.12f)
                 lineTo(w * 0.55f, h * 0.88f); lineTo(w * 0.30f, h * 0.64f); lineTo(w * 0.08f, h * 0.64f); close()
@@ -69,7 +69,7 @@ object VolumeOverlay {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
                 setColor(CardSolid.toArgb()); cornerRadius = dp(c, 20).toFloat()
-                setStroke(dp(c, 1), AccentOnDark.copy(alpha = 0.66f).toArgb())
+                setStroke(dp(c, 1), Yellow.copy(alpha = 0.7f).toArgb())
             }
             elevation = dp(c, 8).toFloat()
             setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8))

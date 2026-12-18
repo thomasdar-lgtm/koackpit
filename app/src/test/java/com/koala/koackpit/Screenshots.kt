@@ -263,6 +263,19 @@ open class Screenshots {
         }
     } }
     @Test fun volume_12() = volume("volume-12", 12)
+    private fun volumeAccent(name: String, accent: Int, day: Boolean) = captureRoboImage("build/screens/${p}$name.png") { Scaled {
+        KTheme.day.value = day; KTheme.palette.value = 0; KTheme.style.value = 0; KTheme.accent.value = accent
+        Box(Modifier.fillMaxSize()) {
+            HomeContent("17:42", "Jeudi 12 novembre", "Waze", media, RailActions(), {}, {}, {}, {})
+            androidx.compose.ui.viewinterop.AndroidView(
+                { ctx -> VolumeOverlay.build(ctx, 18, 40) },
+                Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(top = 16.dp, end = 16.dp),
+            )
+        }
+    } }
+    @Test fun volume_bordeaux() = volumeAccent("volume-bordeaux", 16, false)
+    @Test fun volume_bleu_golf() = volumeAccent("volume-bleu-golf", 15, false)
+    @Test fun volume_bordeaux_jour() = volumeAccent("volume-bordeaux-jour", 16, true)
     @Test fun volume_0() = volume("volume-0", 0)
 
     @Test fun appel_entrant() = appel("appel-entrant", CallOverlay.Call(5, "Cindy", "06 12 34 56 78", 0, true))
