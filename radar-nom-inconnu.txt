@@ -1,0 +1,2 @@
+Route à 50 qui croise (cap 34°, nom inconnu) : zone de - m à - m (radar à 0 m)
+D824 vers l'est (cap 121°, nom inconnu) : zone de -1250 m à 725 m (radar à 0 m), Vitesse, 110, reste 1995 m au début, excès=false
