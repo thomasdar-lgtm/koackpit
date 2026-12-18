@@ -82,7 +82,21 @@ object DayNight {
             lastDay = day
             // Au démarrage on remet aussi la luminosité du mode en cours (l'autoradio peut l'avoir changée)
             setLevel(ctx, if (day) 4 else 1, log = if (first) "démarrage" else "bascule ${if (day) "jour" else "nuit"}")
+            systemNight(ctx.applicationContext, !day)
         }
+    }
+
+    /**
+     * 18/12 : Waze en mode nuit en même temps que Koackpit. Waze sait suivre le mode sombre du système
+     * (son réglage « identique au téléphone ») : on bascule donc le mode sombre de l'autoradio avec celui de
+     * Koackpit. Les écrans de Koackpit ne se rechargent pas pour autant (uiMode géré dans le manifeste).
+     */
+    private fun systemNight(app: Context, night: Boolean) {
+        Thread {
+            val r = runCatching { RootAccess.run(app, "cmd uimode night ${if (night) "yes" else "no"} 2>&1; cmd uimode night 2>&1", 15_000) }
+                .getOrElse { "erreur ${it.javaClass.simpleName}" }
+            WakeLog.add(app, "Mode sombre du système : ${if (night) "nuit" else "jour"} demandé → ${r.trim().replace("\n", " | ").take(120)}")
+        }.start()
     }
 
     /** Arrêt de la voiture : on repasse en automatique. */
