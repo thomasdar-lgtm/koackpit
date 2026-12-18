@@ -589,8 +589,8 @@ fun DrivePanel(
                         }
                         if (!narrow) TrackProgress(media.title, media.playing, Modifier.padding(horizontal = 24.dp))
                         MediaControls(media, onPrev, onPlay, onNext, big = !narrow)
-                        // À côté du GPS : la ligne chantée et la suivante, sous les commandes
-                        if (narrow) LyricsView(media.title, media.artist, media.playing, big = false, modifier = Modifier.height(64.dp))
+                        // 18/12 : à côté du GPS, les paroles s'affichaient d'elles-mêmes sous les commandes dès qu'un
+                        // titre en avait (non demandé, et serré). Retirées : elles restent en plein écran et sur l'accueil.
                         if (onBtSource != null) Pill("Activer le Bluetooth", Yellow, OnAccent, onBtSource)
                         if (media.warning.isNotEmpty()) Text(media.warning, color = Red, fontSize = 11.sp, textAlign = TextAlign.Center)
                     }
