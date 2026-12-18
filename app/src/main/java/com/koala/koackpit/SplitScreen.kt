@@ -129,6 +129,17 @@ object SplitScreen {
     }
 
     /**
+     * Décalage à ajouter aux fenêtres posées en haut de l'écran : en conduite, l'écran est remonté de la hauteur
+     * de la barre d'état (pour la cacher) ; sans ce décalage, le haut d'une bannière sortait de l'écran (18/12).
+     */
+    fun topShift(ctx: Context): Int {
+        val app = ctx.applicationContext
+        if (!app.getSharedPreferences("barre", Context.MODE_PRIVATE).getBoolean("cachee", false)) return 0
+        val id = app.resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) app.resources.getDimensionPixelSize(id) else 0
+    }
+
+    /**
      * Au démarrage hors conduite : si la barre d'état est restée cachée (contact coupé en pleine conduite),
      * on la rend, sinon elle manquerait sur le bureau de l'autoradio.
      */

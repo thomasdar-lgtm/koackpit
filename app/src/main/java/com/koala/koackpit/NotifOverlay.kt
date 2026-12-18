@@ -44,7 +44,7 @@ object NotifOverlay {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT,
-            ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(app, 14) }
+            ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(app, 14) + SplitScreen.topShift(app) }
             (app.getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, lp)
             root = v
         }
