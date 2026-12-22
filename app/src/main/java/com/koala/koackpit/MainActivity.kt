@@ -216,7 +216,7 @@ fun Home(onApps: () -> Unit, onSettings: () -> Unit, onCar: () -> Unit = {}) {
             },
         ),
         onGpsOnly = { go(listOf(nav, Targets.WAZE, Targets.MAPS), "Le GPS") },
-        onPrev = { CarLink.prev() }, onPlay = { CarLink.playPause() }, onNext = { CarLink.next() },
+        onPrev = { CarLink.prev() }, onPlay = { PhoneLink.playButton() }, onNext = { CarLink.next() },
         speedKmh = rememberSpeedKmh(),
         car = CanBus.info.value?.takeIf { it.fuel > 0 }?.let { i ->
             CarStats(i.fuel, FuelStats.rangeKm(ctx, i.fuel), i.outTemp.takeIf { it > -50f && it < 70f }, FuelStats.consumption(ctx).second)

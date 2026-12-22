@@ -103,7 +103,7 @@ class MusicActivity : ComponentActivity() {
                 time = SimpleDateFormat("HH:mm", Locale.FRANCE).format(now),
                 media = MediaInfo(title.value, artist.value, playing.value, srcIsBt.value, warning.value),
                 onPrev = { CarLink.prev() },
-                onPlay = { CarLink.playPause() },
+                onPlay = { PhoneLink.playButton() },
                 onNext = { CarLink.next() },
                 onHome = ::goHome,
                 // ✕ : quitte la conduite et revient à l'accueil Koackpit (sinon Waze restait seul en plein écran)

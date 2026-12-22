@@ -40,6 +40,18 @@ object PhoneLink {
     /** Dernière notification déjà récupérée (-1 : pas encore de contact, on ne réaffiche pas l'historique). */
     @Volatile private var notifSeq = -1
 
+    /**
+     * Bouton lecture de Koackpit (22/12). En pause, si la dernière appli du téléphone n'est pas Deezer (ElevenLabs,
+     * vidéo…), un « lecture » Bluetooth relançait cette appli-là : on demande alors au téléphone de relancer Deezer.
+     * Sinon (Deezer, ou téléphone sans l'appli compagnon) : le bouton lecture/pause Bluetooth habituel.
+     */
+    fun playButton() {
+        if (!playing.value && connected.value && appPkg.isNotEmpty() && !appPkg.contains("deezer")) {
+            app?.let { WakeLog.add(it, "Musique : lecture demandée alors que la dernière appli est $appPkg → Deezer relancé par le téléphone") }
+            command("playmusic", tries = 2)
+        } else CarLink.playPause()
+    }
+
     fun phoneLocation(): android.location.Location? =
         phoneLoc?.takeIf { android.os.SystemClock.elapsedRealtime() - phoneLocAt < 5000 }
 

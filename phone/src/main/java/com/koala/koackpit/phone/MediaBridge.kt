@@ -230,8 +230,31 @@ class MediaBridge : NotificationListenerService() {
         if (was) RadioWatch.add("Vocal : son de la musique rendu ($why)")
     }
 
+    /**
+     * 1.23 : bouton lecture de Koackpit alors que la dernière appli du téléphone n'est pas Deezer (22/12 : ElevenLabs
+     * repartait au lieu de la musique). Un « lecture » Bluetooth va toujours à la dernière appli qui a joué : on
+     * envoie donc l'appui « lecture » directement au lecteur de Deezer, puis, s'il n'a pas démarré 1,5 s après,
+     * sa commande lecture. Deezer doit avoir été ouvert depuis le dernier démarrage du téléphone.
+     */
+    private fun playMusic() {
+        val all = runCatching { msm?.getActiveSessions(ComponentName(this, MediaBridge::class.java)) }.getOrNull().orEmpty()
+        val d = all.firstOrNull { it.packageName.contains("deezer") }
+        if (d == null) { RadioWatch.add("Lecture musique : aucun lecteur Deezer ouvert (${all.joinToString { it.packageName }})"); return }
+        runCatching {
+            d.dispatchMediaButtonEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+            d.dispatchMediaButtonEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+        }
+        RadioWatch.add("Lecture musique : appui lecture envoyé à Deezer")
+        main.postDelayed({
+            val st = d.playbackState?.state
+            if (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) RadioWatch.add("Lecture musique : Deezer a démarré")
+            else { RadioWatch.add("Lecture musique : Deezer toujours en ${stateName(st)} → commande lecture"); runCatching { d.transportControls.play() } }
+        }, 1500)
+    }
+
     private fun command(a: String, ms: Long, pkg: String? = null) {
         if (a == "mute") { main.post { mute() }; return }
+        if (a == "playmusic") { main.post { playMusic() }; return }
         // L'autoradio voit la fin du vocal avant que le téléphone ait fermé sa liaison d'appel : on laisse la
         // surveillance rendre le son une fois la liaison fermée (sinon, tout de suite)
         if (a == "unmute") { main.post {
