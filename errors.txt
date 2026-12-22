@@ -1,0 +1,80 @@
+Screenshots > volume_12 FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > s_degrade FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > allegement FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > s_classique FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > appel_clavier FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > volume_0 FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > s_reglages FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > s_jour_bordeaux FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > nuit_reglages FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > diagnostic FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > vol_style_1j FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > vol_style_2j FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > vol_style_3j FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > accueil_meteo FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > accueil_porte FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > applis FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > r_tuiles FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > musique_plein_ecran FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > nuit_affichage FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > radar_feu FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > accueil FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > diagnostic_releve_fini FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > diagnostic_fichier FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > volume_bordeaux FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > jour_affichage FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > jour_reglages FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
+            Caused by: java.io.IOException at HttpURLConnection.java:2059
+Screenshots > s_bleu_golf FAILED
+        Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:588
